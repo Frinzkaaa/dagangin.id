@@ -16,11 +16,19 @@ REPORTS_DIR = BASE_DIR / "reports"
 RECEIPT_WIDTH = 42
 
 
-def _store_info() -> tuple[str, str, str]:
+def _store_info(settings: dict | None = None) -> tuple[str, str, str, str]:
+    if settings:
+        return (
+            str(settings.get("store_name") or "DAGANGIN F&B POS"),
+            str(settings.get("store_address") or ""),
+            str(settings.get("store_phone") or ""),
+            str(settings.get("store_tagline") or ""),
+        )
     return (
         os.getenv("STORE_NAME", "DAGANGIN F&B POS"),
         os.getenv("STORE_ADDRESS", "Jl. Contoh UMKM No. 10, Indonesia"),
         os.getenv("STORE_PHONE", "Telp: 0812-0000-0000"),
+        "",
     )
 
 
@@ -35,22 +43,40 @@ def _fmt_dt(value: datetime | str, fmt: str = "%d/%m/%Y %H:%M:%S") -> str:
     return str(value)
 
 
-def render_receipt_text(tx: dict) -> str:
-    name, addr, phone = _store_info()
+def render_receipt_text(tx: dict, settings: dict | None = None) -> str:
+    name, addr, phone, tagline = _store_info(settings)
+    show_cashier = settings.get("receipt_show_cashier", True) if settings else True
+    show_customer = settings.get("receipt_show_customer", True) if settings else True
+    footer_text = (settings.get("receipt_footer") if settings else None) or "Terima kasih telah berbelanja!"
     sep, dash = "=" * RECEIPT_WIDTH, "-" * RECEIPT_WIDTH
     tax_pct = int(round(float(tx.get("tax_rate", 0.10)) * 100))
 
-    lines = [
-        sep,
-        name.center(RECEIPT_WIDTH),
-        addr[:RECEIPT_WIDTH].center(RECEIPT_WIDTH),
-        phone[:RECEIPT_WIDTH].center(RECEIPT_WIDTH),
+    lines = [sep, name.center(RECEIPT_WIDTH)]
+    if tagline:
+        lines.append(tagline[:RECEIPT_WIDTH].center(RECEIPT_WIDTH))
+    if addr:
+        lines.append(addr[:RECEIPT_WIDTH].center(RECEIPT_WIDTH))
+    if phone:
+        lines.append(phone[:RECEIPT_WIDTH].center(RECEIPT_WIDTH))
+    lines.extend([
         sep,
         _row("No. Struk", str(tx["invoice_number"])),
         _row("Tanggal", _fmt_dt(tx["created_at"])),
-        _row("Kasir", str(tx.get("cashier_name", "-"))),
-        dash,
-    ]
+    ])
+    if show_cashier:
+        lines.append(_row("Kasir", str(tx.get("cashier_name", "-"))))
+    if show_customer and tx.get("customer_name"):
+        lines.append(_row("Pelanggan", str(tx["customer_name"])[:28]))
+    if show_customer and tx.get("order_type"):
+        layanan = str(tx["order_type"])
+        if tx.get("table_number"):
+            layanan = f"{layanan} (Meja {tx['table_number']})"
+        lines.append(_row("Layanan", layanan[:28]))
+    if tx.get("payment_method"):
+        lines.append(_row("Pembayaran", str(tx["payment_method"])))
+    if tx.get("note"):
+        lines.append(_row("Catatan", str(tx["note"])[:28]))
+    lines.append(dash)
     for item in tx.get("items", []):
         lines.append(str(item["product_name"])[:RECEIPT_WIDTH])
         lines.append(
@@ -60,28 +86,41 @@ def render_receipt_text(tx: dict) -> str:
             )
         )
 
+    pay_label = str(tx.get("payment_method") or "Tunai")
     lines += [
         dash,
         _row("Subtotal", format_rupiah(tx["subtotal"])),
         _row(f"Pajak ({tax_pct}%)", format_rupiah(tx["tax_amount"])),
         _row("TOTAL", format_rupiah(tx["total"])),
         dash,
-        _row("Tunai", format_rupiah(tx["cash_received"])),
+        _row(pay_label, format_rupiah(tx["cash_received"])),
         _row("Kembalian", format_rupiah(tx["change_amount"])),
         sep,
-        "Terima kasih telah berbelanja!".center(RECEIPT_WIDTH),
-        sep,
     ]
+    for f_line in footer_text.splitlines():
+        if f_line.strip():
+            lines.append(f_line.strip()[:RECEIPT_WIDTH].center(RECEIPT_WIDTH))
+    lines.append(sep)
     return "\n".join(lines) + "\n"
 
 
-def render_daily_report_text(report: dict) -> str:
-    store_name, _, _ = _store_info()
+def _report_slug(report: dict) -> str:
+    period = report.get("period", "day")
+    date_part = report["date"].strftime("%Y-%m-%d")
+    return f"laporan-{date_part}" if period == "day" else f"laporan-{period}-{date_part}"
+
+
+def _report_period_text(report: dict) -> str:
+    return str(report.get("range_label") or report["date"].strftime("%d/%m/%Y"))
+
+
+def render_daily_report_text(report: dict, settings: dict | None = None) -> str:
+    store_name, _, _, _ = _store_info(settings)
     sep, dash = "=" * 62, "-" * 62
     lines = [
         sep,
-        f"LAPORAN PENJUALAN HARIAN - {store_name}",
-        f"Tanggal: {report['date'].strftime('%d/%m/%Y')}",
+        f"LAPORAN PENJUALAN - {store_name}",
+        f"Periode: {_report_period_text(report)}",
         sep,
         _row("Jumlah Transaksi", str(report["transaction_count"]), 62),
         _row("Total Item Terjual", str(report["total_items_sold"]), 62),
@@ -202,18 +241,22 @@ def _build_docx(body_xml: str) -> bytes:
 # --- Ekspor Struk (PDF & DOCX) ---
 
 
-def save_receipt_pdf(tx: dict, output_dir: Path | str | None = None) -> Path:
+def save_receipt_pdf(
+    tx: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
     folder = Path(output_dir) if output_dir else RECEIPTS_DIR
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{tx['invoice_number']}.pdf"
-    path.write_bytes(_build_pdf(render_receipt_text(tx).splitlines(), page_width=270))
+    path.write_bytes(_build_pdf(render_receipt_text(tx, settings=settings).splitlines(), page_width=270))
     return path
 
 
-def save_receipt_docx(tx: dict, output_dir: Path | str | None = None) -> Path:
+def save_receipt_docx(
+    tx: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
     folder = Path(output_dir) if output_dir else RECEIPTS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    store_name, store_addr, store_phone = _store_info()
+    store_name, store_addr, store_phone, _ = _store_info(settings)
     tax_pct = int(round(float(tx.get("tax_rate", 0.10)) * 100))
 
     parts = [
@@ -245,22 +288,24 @@ def save_receipt_docx(tx: dict, output_dir: Path | str | None = None) -> Path:
 # --- Ekspor Laporan Harian (PDF, CSV, DOCX) ---
 
 
-def save_daily_report_pdf(report: dict, output_dir: Path | str | None = None) -> Path:
+def save_daily_report_pdf(
+    report: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
     folder = Path(output_dir) if output_dir else REPORTS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"laporan-{report['date'].strftime('%Y-%m-%d')}.pdf"
-    path.write_bytes(_build_pdf(render_daily_report_text(report).splitlines(), page_width=420))
+    path = folder / f"{_report_slug(report)}.pdf"
+    path.write_bytes(_build_pdf(render_daily_report_text(report, settings=settings).splitlines(), page_width=420))
     return path
 
 
 def save_daily_report_csv(report: dict, output_dir: Path | str | None = None) -> Path:
     folder = Path(output_dir) if output_dir else REPORTS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"laporan-{report['date'].strftime('%Y-%m-%d')}.csv"
+    path = folder / f"{_report_slug(report)}.csv"
 
     with path.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
-        writer.writerow(["Laporan Penjualan Harian", report["date"].strftime("%Y-%m-%d")])
+        writer.writerow(["Laporan Penjualan", _report_period_text(report)])
         writer.writerow(["Total Penjualan", int(report["total_revenue"])])
         writer.writerow(["Jumlah Transaksi", report["transaction_count"]])
         writer.writerow(["Item Terjual", report["total_items_sold"]])
@@ -282,11 +327,13 @@ def save_daily_report_csv(report: dict, output_dir: Path | str | None = None) ->
     return path
 
 
-def save_daily_report_docx(report: dict, output_dir: Path | str | None = None) -> Path:
+def save_daily_report_docx(
+    report: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
     folder = Path(output_dir) if output_dir else REPORTS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    store_name, _, _ = _store_info()
-    date_label = report["date"].strftime("%d/%m/%Y")
+    store_name, _, _, _ = _store_info(settings)
+    date_label = _report_period_text(report)
 
     tx_rows = [
         [
@@ -326,6 +373,170 @@ def save_daily_report_docx(report: dict, output_dir: Path | str | None = None) -
             )
         )
 
-    path = folder / f"laporan-{report['date'].strftime('%Y-%m-%d')}.docx"
+    path = folder / f"{_report_slug(report)}.docx"
+    path.write_bytes(_build_docx("".join(parts)))
+    return path
+
+
+# --- Ekspor Laporan Komprehensif (Penjualan, Stok, Pembatalan, Kasir, Member) ---
+
+
+def _full_slug(data: dict) -> str:
+    sales = data["sales"]
+    period = sales.get("period", "day")
+    date_part = sales["date"].strftime("%Y-%m-%d")
+    return f"laporan-lengkap-{period}-{date_part}"
+
+
+def render_full_report_text(data: dict, settings: dict | None = None) -> str:
+    store_name, _, _, _ = _store_info(settings)
+    sales = data["sales"]
+    os_ = data["order_stats"]
+    inv = data["inventory_summary"]
+    sep, dash = "=" * 64, "-" * 64
+
+    lines = [
+        sep,
+        f"LAPORAN LENGKAP POS - {store_name}",
+        f"Periode: {_report_period_text(sales)}",
+        sep,
+        "[1] RINGKASAN PENJUALAN",
+        _row("  Penjualan Bersih (Subtotal)", format_rupiah(sales["total_subtotal"]), 64),
+        _row("  Pajak Terkumpul (10%)", format_rupiah(sales["total_tax"]), 64),
+        _row("  Total Pendapatan", format_rupiah(sales["total_revenue"]), 64),
+        _row("  Transaksi Valid", str(sales["transaction_count"]), 64),
+        _row("  Item Terjual", str(sales["total_items_sold"]), 64),
+        dash,
+        "[2] METODE PEMBAYARAN",
+    ]
+    for p in data["payment_breakdown"] or []:
+        lines.append(_row(f"  {p['method']} ({p['tx_count']} trx)", format_rupiah(p["revenue"]), 64))
+    if not data["payment_breakdown"]:
+        lines.append("  (Belum ada data)")
+
+    lines += [
+        dash,
+        "[3] STATUS PESANAN & PEMBATALAN",
+        _row("  Total Pesanan", str(os_["total_all"]), 64),
+        _row("  Selesai", f"{os_['completed']['count']} ({format_rupiah(os_['completed']['amount'])})", 64),
+        _row("  Sedang Dibuat", f"{os_['in_progress']['count']} ({format_rupiah(os_['in_progress']['amount'])})", 64),
+        _row("  Dibatalkan / Dikembalikan", f"{os_['cancelled']['count']} ({os_['cancel_rate']}% | {format_rupiah(os_['cancelled']['amount'])})", 64),
+        dash,
+        "[4] RINGKASAN STOK & INVENTARIS",
+        _row("  Total SKU Aktif", str(inv["total_sku"]), 64),
+        _row("  Total Unit Stok", str(inv["total_units"]), 64),
+        _row("  Nilai Aset Stok", format_rupiah(inv["total_valuation"]), 64),
+        _row("  Stok Menipis / Habis", f"{inv['low_count']} menipis | {inv['empty_count']} habis", 64),
+        dash,
+        "[5] PERFORMA KASIR (Z-REPORT)",
+    ]
+    for c in data["cashier_performance"]:
+        lines.append(
+            _row(
+                f"  {c['cashier_name']} ({c['valid_count']} ok, {c['cancelled_count']} batal)",
+                format_rupiah(c["total_sales"]),
+                64,
+            )
+        )
+    lines.append(sep)
+    return "\n".join(lines) + "\n"
+
+
+def save_full_report_pdf(
+    data: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
+    folder = Path(output_dir) if output_dir else REPORTS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{_full_slug(data)}.pdf"
+    path.write_bytes(_build_pdf(render_full_report_text(data, settings=settings).splitlines(), page_width=440))
+    return path
+
+
+def save_full_report_csv(data: dict, output_dir: Path | str | None = None) -> Path:
+    folder = Path(output_dir) if output_dir else REPORTS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{_full_slug(data)}.csv"
+    sales = data["sales"]
+    os_ = data["order_stats"]
+    inv = data["inventory_summary"]
+
+    with path.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["LAPORAN LENGKAP POS", _report_period_text(sales)])
+        w.writerow(["Penjualan Bersih", int(sales["total_subtotal"])])
+        w.writerow(["Pajak (10%)", int(sales["total_tax"])])
+        w.writerow(["Total Pendapatan", int(sales["total_revenue"])])
+        w.writerow(["Pesanan Selesai", os_["completed"]["count"], int(os_["completed"]["amount"])])
+        w.writerow(["Pesanan Sedang Dibuat", os_["in_progress"]["count"], int(os_["in_progress"]["amount"])])
+        w.writerow(["Pesanan Dibatalkan", os_["cancelled"]["count"], int(os_["cancelled"]["amount"]), f"{os_['cancel_rate']}%"])
+        w.writerow([])
+
+        w.writerow(["METODE PEMBAYARAN", "Transaksi", "Total"])
+        for p in data["payment_breakdown"]:
+            w.writerow([p["method"], p["tx_count"], int(p["revenue"])])
+        w.writerow([])
+
+        w.writerow(["STOK & INVENTARIS", "Total SKU", inv["total_sku"], "Total Nilai", int(inv["total_valuation"])])
+        w.writerow(["SKU", "Produk", "Kategori", "Harga", "Stok", "Nilai Stok", "Terjual di Periode"])
+        for item in data["inventory_items"]:
+            w.writerow([item["sku"], item["name"], item["category"], int(item["price"]), item["stock"], int(item["stock_value"]), item["period_sold"]])
+        w.writerow([])
+
+        w.writerow(["PERFORMA KASIR", "Valid", "Dibatalkan", "Tunai", "Non-Tunai", "Total"])
+        for c in data["cashier_performance"]:
+            w.writerow([c["cashier_name"], c["valid_count"], c["cancelled_count"], int(c["cash_total"]), int(c["non_cash_total"]), int(c["total_sales"])])
+        w.writerow([])
+
+        w.writerow(["PESANAN DIBATALKAN", "Waktu", "Kasir", "Pelanggan", "Metode", "Nominal"])
+        for tx in data["cancelled_orders"]:
+            w.writerow([tx["invoice_number"], _fmt_dt(tx["created_at"], "%d/%m/%Y %H:%M"), tx["cashier_name"], tx.get("customer_name") or "-", tx.get("payment_method") or "-", int(tx["total"])])
+    return path
+
+
+def save_full_report_docx(
+    data: dict, output_dir: Path | str | None = None, settings: dict | None = None
+) -> Path:
+    folder = Path(output_dir) if output_dir else REPORTS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    store_name, _, _, _ = _store_info(settings)
+    sales = data["sales"]
+    os_ = data["order_stats"]
+    inv = data["inventory_summary"]
+
+    parts = [
+        _docx_paragraph(f"Laporan Lengkap POS — {store_name}", bold=True, size_half_pt=28),
+        _docx_paragraph(f"Periode: {_report_period_text(sales)}", size_half_pt=20),
+        _docx_paragraph("1. Ringkasan Penjualan & Status Pesanan", bold=True, size_half_pt=24),
+        _docx_table(
+            ["Metrik", "Nilai"],
+            [
+                ["Penjualan Bersih (Subtotal)", format_rupiah(sales["total_subtotal"])],
+                ["Pajak Terkumpul (10%)", format_rupiah(sales["total_tax"])],
+                ["Total Pendapatan", format_rupiah(sales["total_revenue"])],
+                ["Pesanan Selesai / Sedang Dibuat", f"{os_['completed']['count']} selesai | {os_['in_progress']['count']} diproses"],
+                ["Pesanan Dibatalkan / Dikembalikan", f"{os_['cancelled']['count']} ({os_['cancel_rate']}%) — {format_rupiah(os_['cancelled']['amount'])}"],
+            ],
+        ),
+        _docx_paragraph("2. Rincian Metode Pembayaran", bold=True, size_half_pt=24),
+        _docx_table(
+            ["Metode", "Jumlah Transaksi", "Total"],
+            [[p["method"], str(p["tx_count"]), format_rupiah(p["revenue"])] for p in data["payment_breakdown"]] or [["Belum ada data", "-", "-"]],
+        ),
+        _docx_paragraph("3. Status Stok & Valuasi Inventaris", bold=True, size_half_pt=24),
+        _docx_paragraph(
+            f"Total SKU: {inv['total_sku']} | Total Unit: {inv['total_units']} | Nilai Stok: {format_rupiah(inv['total_valuation'])} | Menipis: {inv['low_count']} | Habis: {inv['empty_count']}",
+            size_half_pt=20,
+        ),
+        _docx_table(
+            ["SKU", "Produk", "Stok", "Nilai Stok", "Terjual"],
+            [[i["sku"], i["name"], str(i["stock"]), format_rupiah(i["stock_value"]), str(i["period_sold"])] for i in data["inventory_items"]] or [["-", "-", "-", "-", "-"]],
+        ),
+        _docx_paragraph("4. Performa Kasir (Z-Report)", bold=True, size_half_pt=24),
+        _docx_table(
+            ["Kasir", "Valid", "Batal", "Tunai", "Non-Tunai", "Total"],
+            [[c["cashier_name"], str(c["valid_count"]), str(c["cancelled_count"]), format_rupiah(c["cash_total"]), format_rupiah(c["non_cash_total"]), format_rupiah(c["total_sales"])] for c in data["cashier_performance"]] or [["-", "-", "-", "-", "-", "-"]],
+        ),
+    ]
+    path = folder / f"{_full_slug(data)}.docx"
     path.write_bytes(_build_docx("".join(parts)))
     return path

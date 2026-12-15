@@ -1,0 +1,510 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_reports }} — dagangin{% endblock %}
+
+{% block content %}
+{% set sales = data.sales %}
+{% set os_ = data.order_stats %}
+{% set inv = data.inventory_summary %}
+{% set mem = data.member_summary %}
+
+<div class="max-w-6xl mx-auto space-y-5">
+  <!-- Top Bar: Interactive Date Picker + Period Pills + Full Export (PDF / CSV / DOCX) -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative flex items-center">
+        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs p-0.5">
+          <a href="{{ url_for('reports', period=period, date=prev_date, tab=active_tab) }}" title="{{ t.prev_day }}"
+             class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+            <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.5 5-5 5 5 5"/></svg>
+          </a>
+          <button type="button" id="datePickerBtn" aria-expanded="false" aria-haspopup="dialog"
+                  class="inline-flex items-center gap-2 px-3 h-8 rounded-lg hover:bg-blue-50/70 text-xs font-semibold text-slate-800 transition cursor-pointer">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#1D5BF2]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span id="dateDisplayText" class="tabular-nums">{{ selected_date }}</span>
+            <svg viewBox="0 0 20 20" class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg>
+          </button>
+          <a href="{{ url_for('reports', period=period, date=next_date, tab=active_tab) }}" title="{{ t.next_day }}"
+             class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+            <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 5 5 5-5 5"/></svg>
+          </a>
+        </div>
+
+        <div id="calendarPopover"
+             class="hidden absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl p-4 z-30">
+          <div class="flex items-center justify-between mb-3">
+            <button type="button" id="calPrevMonth" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+              <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m12.5 5-5 5 5 5"/></svg>
+            </button>
+            <div id="calMonthLabel" class="text-xs font-bold text-slate-900"></div>
+            <button type="button" id="calNextMonth" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+              <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 5 5 5-5 5"/></svg>
+            </button>
+          </div>
+          <div id="calWeekdays" class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 mb-1.5"></div>
+          <div id="calDays" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+        </div>
+      </div>
+
+      <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold shadow-2xs">
+        <a href="{{ url_for('reports', period='day', date=today_date, tab=active_tab) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == 'day' and selected_date == today_date else 'text-slate-600 hover:bg-slate-100' }}">{{ t.today }}</a>
+        <a href="{{ url_for('reports', period='7d', date=selected_date, tab=active_tab) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '7d' else 'text-slate-600 hover:bg-slate-100' }}">{{ t.period_7d }}</a>
+        <a href="{{ url_for('reports', period='1m', date=selected_date, tab=active_tab) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '1m' else 'text-slate-600 hover:bg-slate-100' }}">{{ t.period_1m }}</a>
+        <a href="{{ url_for('reports', period='1y', date=selected_date, tab=active_tab) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '1y' else 'text-slate-600 hover:bg-slate-100' }}">{{ t.period_1y }}</a>
+      </div>
+    </div>
+
+    <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold shadow-2xs">
+      <a href="{{ url_for('reports_ekspor', ext='pdf', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">PDF</a>
+      <a href="{{ url_for('reports_ekspor', ext='csv', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">CSV</a>
+      <a href="{{ url_for('reports_ekspor', ext='docx', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">DOCX</a>
+    </div>
+  </div>
+
+  <!-- 5 Report Category Tabs -->
+  <div class="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+    {% for key, label in [
+      ('sales', t.rep_tab_sales),
+      ('inventory', t.rep_tab_inventory),
+      ('orders', t.rep_tab_orders),
+      ('cashiers', t.rep_tab_cashiers),
+      ('members', t.rep_tab_members),
+    ] %}
+      <button type="button" data-tab="{{ key }}"
+              class="rep-tab-btn rounded-xl px-4 py-2 text-xs font-semibold transition
+              {{ 'bg-[#1D5BF2] text-white shadow-2xs' if active_tab == key else 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+        {{ label }}
+      </button>
+    {% endfor %}
+    <span class="ml-auto text-xs text-slate-400 tabular-nums hidden sm:inline">{{ sales.range_label }}</span>
+  </div>
+
+  <!-- TAB 1: PENJUALAN & RINCIAN -->
+  <div id="tab-sales" class="rep-panel space-y-5 {{ '' if active_tab == 'sales' else 'hidden' }}">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_net_sales }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ sales.total_subtotal | rupiah }}</div>
+        <div class="text-[11px] text-slate-400 mt-1 tabular-nums">{{ sales.transaction_count }} {{ t.rep_tx_unit }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_tax_collected }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ sales.total_tax | rupiah }}</div>
+        <div class="text-[11px] text-slate-400 mt-1">PPN 10%</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_gross_revenue }}</div>
+        <div class="text-2xl font-bold text-[#1D5BF2] mt-1 tabular-nums">{{ sales.total_revenue | rupiah }}</div>
+        <div class="text-[11px] text-emerald-600 font-medium mt-1 tabular-nums">{{ sales.total_items_sold }} {{ t.items_sold_unit }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_voided_value }}</div>
+        <div class="text-2xl font-bold text-red-600 mt-1 tabular-nums">{{ os_.cancelled.amount | rupiah }}</div>
+        <div class="text-[11px] text-red-500 font-medium mt-1 tabular-nums">{{ os_.cancelled.count }} {{ t.rep_tx_unit }} ({{ os_.cancel_rate }}%)</div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Payment Method Breakdown -->
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+        <h3 class="text-sm font-bold text-slate-900 mb-4">{{ t.rep_payment_breakdown }}</h3>
+        {% set pay_base = sales.total_revenue if sales.total_revenue > 0 else 1 %}
+        <div class="space-y-3.5">
+          {% for p in data.payment_breakdown %}
+            {% set pct = ((p.revenue / pay_base) * 100) | round | int %}
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-800">{{ p.method }} <span class="text-slate-400 font-normal">({{ p.tx_count }})</span></span>
+                <span class="font-bold text-slate-900 tabular-nums">{{ p.revenue | rupiah }} &middot; {{ pct }}%</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-[#1D5BF2]" style="width: {{ pct }}%"></div>
+              </div>
+            </div>
+          {% else %}
+            <p class="text-xs text-slate-400 py-8 text-center">{{ t.rep_no_data }}</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Order Type Breakdown -->
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+        <h3 class="text-sm font-bold text-slate-900 mb-4">{{ t.rep_order_type_breakdown }}</h3>
+        <div class="space-y-3.5">
+          {% for ot in data.order_type_breakdown %}
+            {% set pct = ((ot.revenue / pay_base) * 100) | round | int %}
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-800">{{ ot.order_type }} <span class="text-slate-400 font-normal">({{ ot.tx_count }})</span></span>
+                <span class="font-bold text-slate-900 tabular-nums">{{ ot.revenue | rupiah }} &middot; {{ pct }}%</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500" style="width: {{ pct }}%"></div>
+              </div>
+            </div>
+          {% else %}
+            <p class="text-xs text-slate-400 py-8 text-center">{{ t.rep_no_data }}</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Category Sales -->
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+        <h3 class="text-sm font-bold text-slate-900 mb-4">{{ t.rep_category_sales }}</h3>
+        {% set cat_base = sales.total_subtotal if sales.total_subtotal > 0 else 1 %}
+        <div class="space-y-3.5">
+          {% for cs in data.category_sales %}
+            {% set pct = ((cs.revenue / cat_base) * 100) | round | int %}
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-800">{{ cs.category }} <span class="text-slate-400 font-normal">({{ cs.qty_sold }})</span></span>
+                <span class="font-bold text-slate-900 tabular-nums">{{ cs.revenue | rupiah }}</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-amber-500" style="width: {{ pct if pct <= 100 else 100 }}%"></div>
+              </div>
+            </div>
+          {% else %}
+            <p class="text-xs text-slate-400 py-8 text-center">{{ t.rep_no_data }}</p>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 2: STOK & INVENTARIS -->
+  <div id="tab-inventory" class="rep-panel space-y-5 {{ '' if active_tab == 'inventory' else 'hidden' }}">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.total_products }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ inv.total_sku }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.total_stock }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ inv.total_units }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_stock_valuation }}</div>
+        <div class="text-2xl font-bold text-[#1D5BF2] mt-1 tabular-nums">{{ inv.total_valuation | rupiah }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_restock_needed }}</div>
+        <div class="text-2xl font-bold text-amber-600 mt-1 tabular-nums">{{ inv.low_count + inv.empty_count }}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">{{ inv.low_count }} {{ t.low_stock | lower }} &middot; {{ inv.empty_count }} {{ t.out_of_stock | lower }}</div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">{{ t.rep_stock_table }}</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+              <th class="px-5 py-3">{{ t.col_sku }}</th>
+              <th class="px-5 py-3">{{ t.col_product }}</th>
+              <th class="px-5 py-3">{{ t.col_category }}</th>
+              <th class="px-5 py-3">{{ t.col_price }}</th>
+              <th class="px-5 py-3">{{ t.col_stock }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_stock_value }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_period_sold }}</th>
+              <th class="px-5 py-3">{{ t.col_status }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for item in data.inventory_items %}
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3 font-mono text-xs text-slate-500">{{ item.sku }}</td>
+                <td class="px-5 py-3 font-semibold text-slate-900">{{ item.name }}</td>
+                <td class="px-5 py-3 text-xs text-slate-600">{{ item.category }}</td>
+                <td class="px-5 py-3 tabular-nums">{{ item.price | rupiah }}</td>
+                <td class="px-5 py-3 font-bold tabular-nums">{{ item.stock }}</td>
+                <td class="px-5 py-3 font-semibold text-slate-800 tabular-nums">{{ item.stock_value | rupiah }}</td>
+                <td class="px-5 py-3 font-semibold text-[#1D5BF2] tabular-nums">{{ item.period_sold }}</td>
+                <td class="px-5 py-3">
+                  {% if item.stock == 0 %}
+                    <span class="rounded-full bg-red-50 text-red-600 px-2.5 py-0.5 text-[11px] font-semibold">{{ t.out_of_stock }}</span>
+                  {% elif item.stock <= 10 %}
+                    <span class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-0.5 text-[11px] font-semibold">{{ t.low_stock }}</span>
+                  {% else %}
+                    <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold">{{ t.in_stock }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="8" class="px-5 py-10 text-center text-sm text-slate-400">{{ t.rep_no_data }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 3: PESANAN & PEMBATALAN (VOID / REFUND AUDIT) -->
+  <div id="tab-orders" class="rep-panel space-y-5 {{ '' if active_tab == 'orders' else 'hidden' }}">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_total_orders }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ os_.total_all }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.order_completed }}</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">{{ os_.completed.count }}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">{{ os_.completed.amount | rupiah }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.order_in_progress }}</div>
+        <div class="text-2xl font-bold text-amber-600 mt-1 tabular-nums">{{ os_.in_progress.count }}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">{{ os_.in_progress.amount | rupiah }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.order_cancelled }} ({{ t.rep_cancel_rate }})</div>
+        <div class="text-2xl font-bold text-red-600 mt-1 tabular-nums">{{ os_.cancelled.count }} <span class="text-sm font-semibold">({{ os_.cancel_rate }}%)</span></div>
+        <div class="text-[11px] text-red-500 font-medium mt-1 tabular-nums">{{ os_.cancelled.amount | rupiah }}</div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">{{ t.rep_cancelled_audit }}</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+              <th class="px-5 py-3">{{ t.col_tx_id }}</th>
+              <th class="px-5 py-3">{{ t.col_datetime }}</th>
+              <th class="px-5 py-3">{{ t.col_cashier }}</th>
+              <th class="px-5 py-3">{{ t.customer_name }}</th>
+              <th class="px-5 py-3">{{ t.payment_method }}</th>
+              <th class="px-5 py-3">{{ t.col_items }}</th>
+              <th class="px-5 py-3">{{ t.col_total }}</th>
+              <th class="px-5 py-3 text-right">{{ t.col_action }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for tx in data.cancelled_orders %}
+              <tr class="hover:bg-red-50/30">
+                <td class="px-5 py-3 font-mono text-xs font-semibold text-red-600">#{{ tx.invoice_number }}</td>
+                <td class="px-5 py-3 text-xs text-slate-600 tabular-nums">{{ tx.created_at.astimezone().strftime("%d %b %Y, %H:%M") }}</td>
+                <td class="px-5 py-3 text-slate-700">{{ tx.cashier_name }}</td>
+                <td class="px-5 py-3 text-slate-700">{{ tx.customer_name or t.walk_in_customer }}</td>
+                <td class="px-5 py-3 text-xs text-slate-600">{{ tx.payment_method or 'Tunai' }}</td>
+                <td class="px-5 py-3 tabular-nums">{{ tx.item_count }}</td>
+                <td class="px-5 py-3 font-semibold text-red-600 tabular-nums">{{ tx.total | rupiah }}</td>
+                <td class="px-5 py-3 text-right">
+                  <button type="button" onclick="openReceipt({{ tx.id }})"
+                          class="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-3 py-1 text-xs font-semibold">
+                    {{ t.view }}
+                  </button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="8" class="px-5 py-12 text-center text-sm text-emerald-600 font-medium">{{ t.rep_no_cancelled }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 4: PERFORMA KASIR (Z-REPORT) -->
+  <div id="tab-cashiers" class="rep-panel space-y-5 {{ '' if active_tab == 'cashiers' else 'hidden' }}">
+    <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">{{ t.rep_cashier_zreport }}</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+              <th class="px-5 py-3">{{ t.col_cashier }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_valid_tx }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_cancelled_tx }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_cash_drawer }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_non_cash }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_avg_ticket }}</th>
+              <th class="px-5 py-3 text-right">{{ t.col_total }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for c in data.cashier_performance %}
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3.5">
+                  <div class="font-semibold text-slate-900">{{ c.cashier_name }}</div>
+                  <div class="text-[11px] text-slate-400">{{ t.role_admin if c.role == 'admin' else t.role_kasir }}</div>
+                </td>
+                <td class="px-5 py-3.5 font-semibold text-slate-800 tabular-nums">{{ c.valid_count }}</td>
+                <td class="px-5 py-3.5 font-semibold tabular-nums {{ 'text-red-600' if c.cancelled_count > 0 else 'text-slate-400' }}">{{ c.cancelled_count }}</td>
+                <td class="px-5 py-3.5 font-medium text-slate-800 tabular-nums">{{ c.cash_total | rupiah }}</td>
+                <td class="px-5 py-3.5 font-medium text-slate-800 tabular-nums">{{ c.non_cash_total | rupiah }}</td>
+                <td class="px-5 py-3.5 text-slate-600 tabular-nums">{{ c.avg_ticket | rupiah }}</td>
+                <td class="px-5 py-3.5 text-right font-bold text-[#1D5BF2] tabular-nums">{{ c.total_sales | rupiah }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">{{ t.rep_no_data }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 5: LOYALITAS MEMBER -->
+  <div id="tab-members" class="rep-panel space-y-5 {{ '' if active_tab == 'members' else 'hidden' }}">
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_total_members }}</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ mem.total_members }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_member_tx }}</div>
+        <div class="text-2xl font-bold text-[#1D5BF2] mt-1 tabular-nums">{{ mem.period_member_tx }}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">{{ mem.member_tx_share }}% {{ t.rep_share_of_orders }}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+        <div class="text-xs text-slate-500">{{ t.rep_rewards_summary }}</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">{{ mem.rewards_ready }} / {{ mem.rewards_claimed }}</div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">{{ t.rep_member_table }}</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+              <th class="px-5 py-3">{{ t.field_member_name }}</th>
+              <th class="px-5 py-3">{{ t.field_phone }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_period_spent }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_lifetime_spent }}</th>
+              <th class="px-5 py-3">{{ t.rep_col_milestones }}</th>
+              <th class="px-5 py-3 text-right">{{ t.rep_col_rewards }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for m in data.members %}
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3 font-semibold text-slate-900">{{ m.name }}</td>
+                <td class="px-5 py-3 text-xs text-slate-500 tabular-nums">{{ m.phone }}</td>
+                <td class="px-5 py-3 font-semibold text-[#1D5BF2] tabular-nums">{{ m.period_spent | rupiah }} <span class="text-xs font-normal text-slate-400">({{ m.period_tx }})</span></td>
+                <td class="px-5 py-3 font-semibold text-slate-800 tabular-nums">{{ m.total_spent | rupiah }}</td>
+                <td class="px-5 py-3 tabular-nums text-xs font-semibold text-slate-700">{{ m.progress.unlocked_count }} / 4</td>
+                <td class="px-5 py-3 text-right">
+                  {% if m.progress.rewards_available > 0 %}
+                    <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-xs font-semibold tabular-nums">&times;{{ m.progress.rewards_available }}</span>
+                  {% else %}
+                    <span class="text-xs text-slate-400">0</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">{{ t.no_members }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Dialog Struk -->
+<dialog id="receiptDialog" class="rounded-2xl p-0 w-full max-w-md border border-slate-200 shadow-xl">
+  <div class="p-6 bg-white">
+    <div class="flex items-center justify-between mb-3">
+      <h3 id="receiptTitle" class="text-lg font-bold text-slate-900">{{ t.receipt_title }}</h3>
+      <button type="button" id="closeReceiptX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+    </div>
+    <pre id="receiptPreview"
+         class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs font-mono leading-relaxed overflow-x-auto max-h-96"></pre>
+    <div class="grid grid-cols-3 gap-2 mt-4">
+      <a id="downloadPdf" href="#" class="text-center rounded-xl bg-blue-50 hover:bg-blue-100 py-2 text-xs font-semibold text-[#1D5BF2]">{{ t.download_pdf }}</a>
+      <a id="downloadDocx" href="#" class="text-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">{{ t.download_docx }}</a>
+      <button type="button" id="closeReceiptBtn" class="rounded-xl bg-[#1D5BF2] hover:bg-blue-700 py-2 text-xs font-semibold text-white">{{ t.close }}</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+// Tab switching instan + sinkronisasi URL
+let currentTab = {{ active_tab | tojson }};
+document.querySelectorAll(".rep-tab-btn").forEach(btn => btn.addEventListener("click", () => {
+  currentTab = btn.dataset.tab;
+  document.querySelectorAll(".rep-tab-btn").forEach(b => {
+    b.className = b === btn
+      ? "rep-tab-btn rounded-xl px-4 py-2 text-xs font-semibold transition bg-[#1D5BF2] text-white shadow-2xs"
+      : "rep-tab-btn rounded-xl px-4 py-2 text-xs font-semibold transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900";
+  });
+  document.querySelectorAll(".rep-panel").forEach(p => p.classList.toggle("hidden", p.id !== `tab-${currentTab}`));
+  const url = new URL(window.location.href);
+  url.searchParams.set("tab", currentTab);
+  window.history.replaceState({}, "", url);
+}));
+
+// Mini Calendar Date Picker
+const LANG = {{ lang | tojson }};
+const SELECTED_ISO = {{ selected_date | tojson }};
+const TODAY_ISO = {{ today_date | tojson }};
+const REPORT_URL = {{ url_for('reports') | tojson }};
+const MONTHS = LANG === "id"
+  ? ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+  : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_SHORT = LANG === "id"
+  ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+  : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = LANG === "id" ? ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const [selY, selM, selD] = SELECTED_ISO.split("-").map(Number);
+document.getElementById("dateDisplayText").textContent = `${selD} ${MONTHS_SHORT[selM - 1]} ${selY}`;
+document.getElementById("calWeekdays").innerHTML = WEEKDAYS.map(w => `<div>${w}</div>`).join("");
+
+let viewYear = selY, viewMonth = selM - 1;
+const popover = document.getElementById("calendarPopover");
+const pickerBtn = document.getElementById("datePickerBtn");
+const isoOf = (y, mZero, d) => `${y}-${String(mZero + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+function renderCalendar() {
+  document.getElementById("calMonthLabel").textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < firstDay; i++) cells.push(`<div></div>`);
+  for (let day = 1; day <= totalDays; day++) {
+    const iso = isoOf(viewYear, viewMonth, day);
+    const cls = iso === SELECTED_ISO
+      ? "bg-[#1D5BF2] text-white font-bold"
+      : iso === TODAY_ISO
+        ? "ring-1 ring-[#1D5BF2] text-[#1D5BF2] font-semibold hover:bg-blue-50"
+        : "text-slate-700 hover:bg-slate-100";
+    cells.push(`<a href="${REPORT_URL}?period=day&date=${iso}&tab=${currentTab}" class="h-8 rounded-lg flex items-center justify-center tabular-nums transition ${cls}">${day}</a>`);
+  }
+  document.getElementById("calDays").innerHTML = cells.join("");
+}
+
+pickerBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = popover.classList.contains("hidden");
+  popover.classList.toggle("hidden", !open);
+  if (open) renderCalendar();
+});
+document.getElementById("calPrevMonth").addEventListener("click", (e) => { e.stopPropagation(); if (--viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar(); });
+document.getElementById("calNextMonth").addEventListener("click", (e) => { e.stopPropagation(); if (++viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
+document.addEventListener("click", (e) => { if (!popover.contains(e.target) && !pickerBtn.contains(e.target)) popover.classList.add("hidden"); });
+
+// Dialog Struk
+const dlg = document.getElementById("receiptDialog");
+async function openReceipt(txId) {
+  const res = await fetch(`/api/transaksi/${txId}/struk`);
+  if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById("receiptTitle").textContent = `#${data.invoice_number}`;
+  document.getElementById("receiptPreview").textContent = data.receipt_text;
+  document.getElementById("downloadPdf").href = data.pdf_url;
+  document.getElementById("downloadDocx").href = data.docx_url;
+  dlg.showModal();
+}
+document.getElementById("closeReceiptBtn").addEventListener("click", () => dlg.close());
+document.getElementById("closeReceiptX").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+</script>
+{% endblock %}

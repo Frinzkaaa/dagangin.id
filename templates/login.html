@@ -1,23 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Masuk — Dagangin{% endblock %}
+{% block title %}{{ t.login_btn }} — dagangin{% endblock %}
 
 {% block auth_content %}
 <div class="min-h-screen grid grid-cols-1 md:grid-cols-2 bg-white">
   <!-- Panel Kiri: Brand Biru -->
-  <section class="bg-blue-600 flex items-center px-12 lg:px-16 py-14">
+  <section class="bg-[#1D5BF2] flex items-center px-12 lg:px-16 py-14">
     <div>
-      <div class="w-14 h-14 rounded-2xl bg-white text-blue-600 font-bold text-2xl flex items-center justify-center shadow-sm mb-6">
-        D
+      <div class="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shadow-sm mb-6">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="dagangin" class="w-full h-full object-contain">
       </div>
-      <h1 class="text-4xl font-bold text-white tracking-tight">Dagangin</h1>
-      <p class="text-base text-blue-100 mt-3">Kasir simpel buat dagangan lancar.</p>
+      <h1 class="text-4xl font-bold text-white tracking-tight">dagangin</h1>
+      <p class="text-base text-blue-100 mt-3">{{ t.login_tagline }}</p>
     </div>
   </section>
 
   <!-- Panel Kanan: Form Masuk -->
-  <section class="flex items-center justify-center px-8 py-14 bg-white">
+  <section class="relative flex items-center justify-center px-8 py-14 bg-white">
+    <!-- Toggle Bahasa ID / EN -->
+    <div class="absolute top-6 right-6 inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+      <a href="{{ url_for('set_language', code='id') }}"
+         class="rounded-full px-3 py-1 transition {{ 'bg-[#1D5BF2] text-white' if lang == 'id' else 'text-slate-600 hover:text-slate-900' }}">ID</a>
+      <a href="{{ url_for('set_language', code='en') }}"
+         class="rounded-full px-3 py-1 transition {{ 'bg-[#1D5BF2] text-white' if lang == 'en' else 'text-slate-600 hover:text-slate-900' }}">EN</a>
+    </div>
+
     <div class="w-full max-w-sm">
-      <h2 class="text-2xl font-bold text-slate-900 mb-6">Masuk kasir</h2>
+      <h2 class="text-2xl font-bold text-slate-900 mb-6">{{ t.login_title }}</h2>
 
       {% if error %}
         <div class="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
@@ -27,19 +35,19 @@
 
       <form method="post" action="{{ url_for('login') }}" class="space-y-4">
         <div>
-          <label for="username" class="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+          <label for="username" class="block text-xs font-semibold text-slate-700 mb-1.5">{{ t.username }}</label>
           <input id="username" name="username" type="text" required autofocus autocomplete="username"
                  placeholder="admin"
-                 class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                 class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1D5BF2] focus:outline-none focus:ring-2 focus:ring-blue-500/20">
         </div>
 
         <div>
-          <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+          <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">{{ t.password }}</label>
           <div class="relative">
             <input id="password" name="password" type="password" required autocomplete="current-password"
-                   placeholder="Masukkan password"
-                   class="w-full rounded-xl border border-slate-200 bg-white pl-4 pr-11 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-            <button type="button" id="togglePassword" aria-label="Tampilkan password"
+                   placeholder="{{ t.password_placeholder }}"
+                   class="w-full rounded-xl border border-slate-200 bg-white pl-4 pr-11 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1D5BF2] focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+            <button type="button" id="togglePassword" aria-label="{{ t.show_password }}"
                     class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 transition">
               <svg id="eyeOpen" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
@@ -56,15 +64,15 @@
         </div>
 
         <button type="submit"
-                class="w-full rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 text-sm transition mt-2">
-          Masuk
+                class="w-full rounded-full bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold py-3 text-sm transition mt-2">
+          {{ t.login_btn }}
         </button>
       </form>
 
       {% if not db_ok %}
         <div class="mt-6 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 flex items-center justify-between gap-2">
-          <span>PostgreSQL belum aktif (jalankan <code>docker compose up -d</code>)</span>
-          <a href="{{ url_for('login') }}" class="font-semibold text-blue-600 hover:underline shrink-0">Cek</a>
+          <span>{{ t.db_offline }}</span>
+          <a href="{{ url_for('login') }}" class="font-semibold text-[#1D5BF2] hover:underline shrink-0">{{ t.check }}</a>
         </div>
       {% endif %}
     </div>
@@ -82,7 +90,7 @@ toggleBtn.addEventListener("click", () => {
   pwInput.type = show ? "text" : "password";
   eyeOpen.classList.toggle("hidden", show);
   eyeClosed.classList.toggle("hidden", !show);
-  toggleBtn.setAttribute("aria-label", show ? "Sembunyikan password" : "Tampilkan password");
+  toggleBtn.setAttribute("aria-label", show ? {{ t.hide_password | tojson }} : {{ t.show_password | tojson }});
 });
 </script>
 {% endblock %}

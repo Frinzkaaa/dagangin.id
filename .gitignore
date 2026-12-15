@@ -14,9 +14,10 @@ ENV/
 .coverage
 htmlcov/
 
-# Output aplikasi (struk & laporan)
+# Output aplikasi (struk, laporan, & upload foto)
 receipts/
 reports/
+static/uploads/
 
 # Tooling lokal & IDE
 .agents/

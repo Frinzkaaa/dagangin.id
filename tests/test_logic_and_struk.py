@@ -16,6 +16,7 @@ from logic import (
     Cart,
     calculate_change,
     calculate_totals,
+    evaluate_member_progress,
     format_rupiah,
     hash_password,
     parse_rupiah,
@@ -89,6 +90,37 @@ class TestLogic(unittest.TestCase):
         self.assertEqual(tax, Decimal("2000"))
         self.assertEqual(total, Decimal("22000"))
         self.assertEqual(calculate_change(total, Decimal("25000")), Decimal("3000"))
+
+    def test_member_milestone_progression(self) -> None:
+        # Di bawah 500rb: 500rb aktif, sisanya terkunci
+        p0 = evaluate_member_progress(350_000, 0)
+        self.assertEqual(p0["unlocked_count"], 0)
+        self.assertEqual(p0["next_target"], 500_000)
+        self.assertEqual(p0["progress_pct"], 70)
+        self.assertEqual(p0["rewards_available"], 0)
+        self.assertEqual([m["status"] for m in p0["milestones"]], ["active", "locked", "locked", "locked"])
+
+        # Tembus 500rb: 500rb terbuka (1 reward), 1Jt menjadi target aktif, 3Jt & 5Jt tetap terkunci
+        p1 = evaluate_member_progress(750_000, 0)
+        self.assertEqual(p1["unlocked_count"], 1)
+        self.assertEqual(p1["next_target"], 1_000_000)
+        self.assertEqual(p1["rewards_available"], 1)
+        self.assertEqual([m["status"] for m in p1["milestones"]], ["unlocked", "active", "locked", "locked"])
+
+        # Tembus 1Jt dan sudah klaim 1: 2 terbuka -> 1 reward tersisa, target aktif 3Jt
+        p2 = evaluate_member_progress(2_100_000, 1)
+        self.assertEqual(p2["unlocked_count"], 2)
+        self.assertEqual(p2["next_target"], 3_000_000)
+        self.assertEqual(p2["rewards_available"], 1)
+        self.assertEqual([m["status"] for m in p2["milestones"]], ["unlocked", "unlocked", "active", "locked"])
+
+        # Tembus 5Jt: semua terbuka
+        p4 = evaluate_member_progress(5_200_000, 3)
+        self.assertEqual(p4["unlocked_count"], 4)
+        self.assertIsNone(p4["next_target"])
+        self.assertEqual(p4["progress_pct"], 100)
+        self.assertEqual(p4["rewards_available"], 1)
+        self.assertEqual([m["status"] for m in p4["milestones"]], ["unlocked", "unlocked", "unlocked", "unlocked"])
 
 
 class TestEkspor(unittest.TestCase):

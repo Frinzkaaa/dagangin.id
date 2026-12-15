@@ -1,103 +1,397 @@
 {% extends "base.html" %}
-{% block title %}Laporan Hari Ini — Dagangin{% endblock %}
+{% block title %}{{ t.nav_sales }} — dagangin{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto space-y-5">
-  <!-- Header -->
+{% set period_badges = {'day': t.badge_day, '7d': t.badge_7d, '1m': t.badge_1m, '1y': t.badge_1y} %}
+<div class="max-w-6xl mx-auto space-y-5">
+  <!-- Top Action Bar: Date Picker + Period Filters (Today, 7 Days, 1 Month, 1 Year) + Export -->
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-xl font-bold text-slate-900">
-      {{ "Laporan Hari Ini" if selected_date == today_date else "Laporan Penjualan" }}
-    </h1>
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Interactive Calendar Date Picker -->
+      <div class="relative flex items-center">
+        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs p-0.5">
+          <a href="{{ url_for('laporan', period=period, date=prev_date) }}" title="{{ t.prev_day }}" aria-label="{{ t.prev_day }}"
+             class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+            <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.5 5-5 5 5 5"/></svg>
+          </a>
 
-    <div class="flex items-center gap-2">
-      <form method="get" action="{{ url_for('laporan') }}">
-        <input name="date" type="date" value="{{ selected_date }}" onchange="this.form.submit()"
-               class="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs text-slate-700 tabular-nums focus:border-blue-500 focus:outline-none">
-      </form>
-      <div class="inline-flex items-center rounded-full border border-slate-200 bg-white p-0.5 text-xs font-semibold">
-        <a href="{{ url_for('laporan_ekspor', ext='pdf', date=selected_date) }}"
-           class="rounded-full px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">PDF</a>
-        <a href="{{ url_for('laporan_ekspor', ext='csv', date=selected_date) }}"
-           class="rounded-full px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">CSV</a>
-        <a href="{{ url_for('laporan_ekspor', ext='docx', date=selected_date) }}"
-           class="rounded-full px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">DOCX</a>
+          <button type="button" id="datePickerBtn" aria-expanded="false" aria-haspopup="dialog"
+                  class="inline-flex items-center gap-2 px-3 h-8 rounded-lg hover:bg-blue-50/70 text-xs font-semibold text-slate-800 transition cursor-pointer">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#1D5BF2]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span id="dateDisplayText" class="tabular-nums">{{ selected_date }}</span>
+            <svg viewBox="0 0 20 20" class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg>
+          </button>
+
+          <a href="{{ url_for('laporan', period=period, date=next_date) }}" title="{{ t.next_day }}" aria-label="{{ t.next_day }}"
+             class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+            <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 5 5 5-5 5"/></svg>
+          </a>
+        </div>
+
+        <!-- Mini Calendar Popover -->
+        <div id="calendarPopover"
+             class="hidden absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl p-4 z-30">
+          <div class="flex items-center justify-between mb-3">
+            <button type="button" id="calPrevMonth"
+                    class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+              <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m12.5 5-5 5 5 5"/></svg>
+            </button>
+            <div id="calMonthLabel" class="text-xs font-bold text-slate-900"></div>
+            <button type="button" id="calNextMonth"
+                    class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+              <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 5 5 5-5 5"/></svg>
+            </button>
+          </div>
+          <div id="calWeekdays" class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 mb-1.5"></div>
+          <div id="calDays" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Quick Period Pills: Today, 7 Days, 1 Month, 1 Year -->
+      <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold shadow-2xs">
+        <a href="{{ url_for('laporan', period='day', date=today_date) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == 'day' and selected_date == today_date else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+          {{ t.today }}
+        </a>
+        <a href="{{ url_for('laporan', period='7d', date=selected_date) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '7d' else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+          {{ t.period_7d }}
+        </a>
+        <a href="{{ url_for('laporan', period='1m', date=selected_date) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '1m' else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+          {{ t.period_1m }}
+        </a>
+        <a href="{{ url_for('laporan', period='1y', date=selected_date) }}"
+           class="rounded-lg px-3 py-1.5 transition {{ 'bg-[#1D5BF2] text-white' if period == '1y' else 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+          {{ t.period_1y }}
+        </a>
       </div>
     </div>
+
+    <!-- Export PDF / CSV / DOCX -->
+    <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold shadow-2xs">
+      <a href="{{ url_for('laporan_ekspor', ext='pdf', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">PDF</a>
+      <a href="{{ url_for('laporan_ekspor', ext='csv', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">CSV</a>
+      <a href="{{ url_for('laporan_ekspor', ext='docx', period=period, date=selected_date) }}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-blue-50 hover:text-[#1D5BF2] transition">DOCX</a>
+    </div>
   </div>
 
-  <!-- 3 Kartu Ringkasan -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl">
-    <div class="bg-white rounded-2xl border border-slate-100 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-4">
-      <div class="text-xs text-slate-500">Total penjualan</div>
+  <!-- 4 KPI Cards (mengikuti periode aktif) -->
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.total_sales }}</div>
       <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ report.total_revenue | rupiah }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1 tabular-nums">{{ report.range_label }}</div>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-100 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-4">
-      <div class="text-xs text-slate-500">Jumlah transaksi</div>
-      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ report.transaction_count }}</div>
-    </div>
-    <div class="bg-white rounded-2xl border border-slate-100 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-4">
-      <div class="text-xs text-slate-500">Item terjual</div>
-      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ report.total_items_sold }}</div>
-    </div>
-  </div>
 
-  <!-- Tabel Transaksi -->
-  <div class="bg-white rounded-2xl border border-slate-100 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-    <div class="overflow-x-auto px-6 py-2">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5V3Z"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.total_transactions }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ report.transaction_count }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">{{ t.completed_orders }}</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.items_sold }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ report.total_items_sold }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">{{ t.total_qty_sold }}</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.avg_order_value }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ avg_order | rupiah }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">{{ t.avg_per_receipt }}</div>
+    </div>
+  </section>
+
+  <!-- Sales Performance Line Chart (dinamis mengikuti filter aktif) -->
+  <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 class="text-base font-bold text-slate-900">{{ t.sales_performance }}</h2>
+        <span class="text-lg font-bold text-[#1D5BF2] tabular-nums">{{ report.total_revenue | rupiah }}</span>
+        <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold">
+          {{ period_badges[period] }}
+        </span>
+      </div>
+      <span class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 tabular-nums">
+        {{ report.range_label }}
+      </span>
+    </div>
+
+    {% set chart_max = max_rev if max_rev > 0 else 100000 %}
+    {% set count_pts = series | length %}
+    {% set denom = (count_pts - 1) if count_pts > 1 else 1 %}
+    {% set label_step = 5 if count_pts > 14 else 1 %}
+
+    <div class="w-full overflow-x-auto">
+      <svg viewBox="0 0 760 190" class="w-full h-48" aria-label="{{ t.sales_performance }}">
+        <defs>
+          <linearGradient id="salesArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1D5BF2" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#1D5BF2" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+
+        {% for step in range(4) %}
+          {% set gy = 20 + step * 44 %}
+          <line x1="64" y1="{{ gy }}" x2="736" y2="{{ gy }}" stroke="#F1F5F9" stroke-width="1"/>
+        {% endfor %}
+        <text x="56" y="24" text-anchor="end" font-size="10" fill="#94A3B8">{{ chart_max | rupiah }}</text>
+        <text x="56" y="156" text-anchor="end" font-size="10" fill="#94A3B8">Rp0</text>
+
+        {% set ns = namespace(points=[]) %}
+        {% for pt in series %}
+          {% set x = (76 + (loop.index0 / denom) * 648) | round(1) %}
+          {% set ratio = (pt.revenue / chart_max) if chart_max > 0 else 0 %}
+          {% set y = (152 - (ratio * 128)) | round(1) %}
+          {% set _ = ns.points.append(x ~ "," ~ y) %}
+        {% endfor %}
+
+        <polygon points="76,152 {{ ns.points | join(' ') }} 724,152" fill="url(#salesArea)"/>
+        <polyline points="{{ ns.points | join(' ') }}" fill="none" stroke="#1D5BF2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+        {% for pt in series %}
+          {% set x = (76 + (loop.index0 / denom) * 648) | round(1) %}
+          {% set ratio = (pt.revenue / chart_max) if chart_max > 0 else 0 %}
+          {% set y = (152 - (ratio * 128)) | round(1) %}
+          <circle cx="{{ x }}" cy="{{ y }}" r="{{ 3 if count_pts > 14 else 4.5 }}" fill="#FFFFFF" stroke="#1D5BF2" stroke-width="2.2">
+            <title>{{ pt.tooltip }}: {{ pt.revenue | rupiah }} ({{ pt.tx_count }})</title>
+          </circle>
+          {% if loop.index0 % label_step == 0 or loop.last %}
+            <text x="{{ x }}" y="176" text-anchor="middle" font-size="10.5" fill="#64748B">{{ pt.label }}</text>
+          {% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+  </section>
+
+  <!-- Sales Transactions Table -->
+  <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+    <div class="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+      <h2 class="text-base font-bold text-slate-900">{{ t.sales_transactions }}</h2>
+      <div class="relative">
+        <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="txSearch" type="search" placeholder="{{ t.search_tx }}"
+               class="w-60 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="border-b border-slate-100 text-xs font-medium text-slate-500">
-            <th class="py-4 pr-4">No. transaksi</th>
-            <th class="py-4 px-4">Jam</th>
-            <th class="py-4 px-4">Kasir</th>
-            <th class="py-4 px-4">Item</th>
-            <th class="py-4 pl-4">Total</th>
+          <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+            <th class="px-5 py-3">{{ t.col_tx_id }}</th>
+            <th class="px-5 py-3">{{ t.col_datetime }}</th>
+            <th class="px-5 py-3">{{ t.col_cashier }}</th>
+            <th class="px-5 py-3">{{ t.col_items }}</th>
+            <th class="px-5 py-3">{{ t.col_total }}</th>
+            <th class="px-5 py-3">{{ t.col_status }}</th>
+            <th class="px-5 py-3 text-right">{{ t.col_action }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 text-sm text-slate-800">
+        <tbody id="txBody" class="divide-y divide-slate-100 text-sm">
           {% for tx in report.transactions %}
-            <tr onclick="openReceipt({{ tx.id }})" class="hover:bg-slate-50/80 cursor-pointer transition" title="Klik untuk melihat struk">
-              <td class="py-4 pr-4 font-medium text-slate-900">#{{ tx.invoice_number }}</td>
-              <td class="py-4 px-4 text-slate-600 tabular-nums">{{ tx.created_at.astimezone().strftime("%H:%M") }}</td>
-              <td class="py-4 px-4 text-slate-700">{{ tx.cashier_name }}</td>
-              <td class="py-4 px-4 tabular-nums">{{ tx.item_count }}</td>
-              <td class="py-4 pl-4 font-medium tabular-nums">{{ tx.total | rupiah }}</td>
+            <tr class="tx-row hover:bg-slate-50/70 transition" data-q="{{ tx.invoice_number | lower }} {{ tx.cashier_name | lower }}">
+              <td class="px-5 py-3.5 font-semibold text-[#1D5BF2] font-mono text-xs">#{{ tx.invoice_number }}</td>
+              <td class="px-5 py-3.5 text-xs text-slate-600 tabular-nums">{{ tx.created_at.astimezone().strftime("%d %b %Y, %H:%M") }}</td>
+              <td class="px-5 py-3.5 text-slate-700">{{ tx.cashier_name }}</td>
+              <td class="px-5 py-3.5 text-slate-700 tabular-nums">{{ tx.item_count }}</td>
+              <td class="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">{{ tx.total | rupiah }}</td>
+              <td class="px-5 py-3.5">
+                {% if tx.status == 'cancelled' %}
+                  <span class="rounded-full bg-red-50 text-red-600 px-2.5 py-1 text-[11px] font-semibold">{{ t.order_cancelled }}</span>
+                {% elif tx.status == 'in_progress' %}
+                  <span class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[11px] font-semibold">{{ t.order_in_progress }}</span>
+                {% else %}
+                  <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[11px] font-semibold">{{ t.order_completed }}</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3.5 text-right">
+                <button type="button" onclick="openReceipt({{ tx.id }})"
+                        class="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-3 py-1 text-xs font-semibold transition">
+                  {{ t.view }}
+                </button>
+              </td>
             </tr>
           {% else %}
             <tr>
-              <td colspan="5" class="py-12 text-center text-slate-400">Belum ada transaksi pada tanggal ini.</td>
+              <td colspan="7" class="px-5 py-12 text-center text-sm text-slate-400">{{ t.no_tx_on_date }}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
+  </section>
+
+  <!-- Bottom 2-Column Row -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <h2 class="text-base font-bold text-slate-900 mb-4">{{ t.top_selling }}</h2>
+      <div class="space-y-3.5">
+        {% for prod in report.top_products[:5] %}
+          {% set pct = ((prod.qty_sold / max_qty) * 100) | round | int %}
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-800">{{ prod.product_name }}</span>
+              <span class="text-slate-500 tabular-nums">{{ prod.qty_sold }} {{ t.items_sold_unit }} &middot; {{ prod.revenue | rupiah }}</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-[#1D5BF2]" style="width: {{ pct }}%"></div>
+            </div>
+          </div>
+        {% else %}
+          <p class="text-xs text-slate-400 py-6 text-center">{{ t.no_products_sold }}</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <h2 class="text-base font-bold text-slate-900 mb-4">{{ t.revenue_breakdown }}</h2>
+      {% set rev_base = report.total_revenue if report.total_revenue > 0 else 1 %}
+      {% set sub_pct = ((report.total_subtotal / rev_base) * 100) | round | int %}
+      {% set tax_pct = ((report.total_tax / rev_base) * 100) | round | int %}
+      <div class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-800">{{ t.sales_subtotal }}</span>
+            <span class="font-bold text-slate-900 tabular-nums">{{ report.total_subtotal | rupiah }} ({{ sub_pct }}%)</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full bg-[#1D5BF2]" style="width: {{ sub_pct }}%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-800">{{ t.tax_10 }}</span>
+            <span class="font-bold text-slate-900 tabular-nums">{{ report.total_tax | rupiah }} ({{ tax_pct }}%)</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full bg-blue-400" style="width: {{ tax_pct }}%"></div>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-sm">
+          <span class="font-bold text-slate-900">{{ t.total_revenue }}</span>
+          <span class="font-bold text-[#1D5BF2] tabular-nums">{{ report.total_revenue | rupiah }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <!-- Dialog Struk -->
 <dialog id="receiptDialog" class="rounded-2xl p-0 w-full max-w-md border border-slate-200 shadow-xl">
   <div class="p-6 bg-white">
     <div class="flex items-center justify-between mb-3">
-      <h3 id="receiptTitle" class="text-lg font-bold text-slate-900">Struk Transaksi</h3>
+      <h3 id="receiptTitle" class="text-lg font-bold text-slate-900">{{ t.receipt_title }}</h3>
       <button type="button" id="closeReceiptX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
     </div>
     <pre id="receiptPreview"
          class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs font-mono leading-relaxed overflow-x-auto max-h-96"></pre>
     <div class="grid grid-cols-3 gap-2 mt-4">
-      <a id="downloadPdf" href="#" class="text-center rounded-full bg-blue-50 hover:bg-blue-100 py-2 text-xs font-semibold text-blue-600">Unduh PDF</a>
-      <a id="downloadDocx" href="#" class="text-center rounded-full border border-slate-200 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">Unduh DOCX</a>
-      <button type="button" id="closeReceiptBtn" class="rounded-full bg-blue-600 hover:bg-blue-700 py-2 text-xs font-semibold text-white">Tutup</button>
+      <a id="downloadPdf" href="#" class="text-center rounded-xl bg-blue-50 hover:bg-blue-100 py-2 text-xs font-semibold text-[#1D5BF2]">{{ t.download_pdf }}</a>
+      <a id="downloadDocx" href="#" class="text-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">{{ t.download_docx }}</a>
+      <button type="button" id="closeReceiptBtn" class="rounded-xl bg-[#1D5BF2] hover:bg-blue-700 py-2 text-xs font-semibold text-white">{{ t.close }}</button>
     </div>
   </div>
 </dialog>
 
 <script>
+const LANG = {{ lang | tojson }};
+const SELECTED_ISO = {{ selected_date | tojson }};
+const TODAY_ISO = {{ today_date | tojson }};
+const REPORT_URL = {{ url_for('laporan') | tojson }};
+
+const MONTHS = LANG === "id"
+  ? ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+  : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_SHORT = LANG === "id"
+  ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+  : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = LANG === "id"
+  ? ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+  : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const [selY, selM, selD] = SELECTED_ISO.split("-").map(Number);
+document.getElementById("dateDisplayText").textContent = `${selD} ${MONTHS_SHORT[selM - 1]} ${selY}`;
+document.getElementById("calWeekdays").innerHTML = WEEKDAYS.map(w => `<div>${w}</div>`).join("");
+
+let viewYear = selY, viewMonth = selM - 1;
+const popover = document.getElementById("calendarPopover");
+const pickerBtn = document.getElementById("datePickerBtn");
+
+function isoOf(y, mZero, d) {
+  return `${y}-${String(mZero + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function renderCalendar() {
+  document.getElementById("calMonthLabel").textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells = [];
+
+  for (let i = 0; i < firstDay; i++) cells.push(`<div></div>`);
+  for (let day = 1; day <= totalDays; day++) {
+    const iso = isoOf(viewYear, viewMonth, day);
+    const isSel = iso === SELECTED_ISO;
+    const isToday = iso === TODAY_ISO;
+    const cls = isSel
+      ? "bg-[#1D5BF2] text-white font-bold"
+      : isToday
+        ? "ring-1 ring-[#1D5BF2] text-[#1D5BF2] font-semibold hover:bg-blue-50"
+        : "text-slate-700 hover:bg-slate-100";
+    cells.push(`<a href="${REPORT_URL}?period=day&date=${iso}" class="h-8 rounded-lg flex items-center justify-center tabular-nums transition ${cls}">${day}</a>`);
+  }
+  document.getElementById("calDays").innerHTML = cells.join("");
+}
+
+pickerBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = popover.classList.contains("hidden");
+  popover.classList.toggle("hidden", !willOpen);
+  pickerBtn.setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) renderCalendar();
+});
+document.getElementById("calPrevMonth").addEventListener("click", (e) => {
+  e.stopPropagation();
+  viewMonth -= 1;
+  if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+  renderCalendar();
+});
+document.getElementById("calNextMonth").addEventListener("click", (e) => {
+  e.stopPropagation();
+  viewMonth += 1;
+  if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+  renderCalendar();
+});
+document.addEventListener("click", (e) => {
+  if (!popover.contains(e.target) && !pickerBtn.contains(e.target)) {
+    popover.classList.add("hidden");
+    pickerBtn.setAttribute("aria-expanded", "false");
+  }
+});
+
 const dlg = document.getElementById("receiptDialog");
 async function openReceipt(txId) {
   const res = await fetch(`/api/transaksi/${txId}/struk`);
-  if (!res.ok) return alert("Gagal memuat detail struk.");
+  if (!res.ok) return;
   const data = await res.json();
-  document.getElementById("receiptTitle").textContent = `Struk ${data.invoice_number}`;
+  document.getElementById("receiptTitle").textContent = `#${data.invoice_number}`;
   document.getElementById("receiptPreview").textContent = data.receipt_text;
   document.getElementById("downloadPdf").href = data.pdf_url;
   document.getElementById("downloadDocx").href = data.docx_url;
@@ -106,5 +400,12 @@ async function openReceipt(txId) {
 document.getElementById("closeReceiptBtn").addEventListener("click", () => dlg.close());
 document.getElementById("closeReceiptX").addEventListener("click", () => dlg.close());
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+document.getElementById("txSearch").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll(".tx-row").forEach(row => {
+    row.classList.toggle("hidden", q && !row.dataset.q.includes(q));
+  });
+});
 </script>
 {% endblock %}

@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_customers }} — dagangin{% endblock %}
+
+{% block content %}
+{% set group_titles = {
+  '500000': t.tier_500000,
+  '1000000': t.tier_1000000,
+  '3000000': t.tier_3000000,
+  '5000000': t.tier_5000000,
+  'max': t.tier_max,
+} %}
+{% set avatar_colors = [
+  'bg-blue-100 text-blue-700',
+  'bg-emerald-100 text-emerald-700',
+  'bg-amber-100 text-amber-700',
+  'bg-violet-100 text-violet-700',
+  'bg-rose-100 text-rose-700',
+  'bg-sky-100 text-sky-700',
+] %}
+
+<div class="max-w-6xl mx-auto space-y-6">
+  <!-- Filter & Action Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-1.5">
+      {% for key, label in [
+        ('all', t.tier_all),
+        ('500000', t.tier_500000),
+        ('1000000', t.tier_1000000),
+        ('3000000', t.tier_3000000),
+        ('5000000', t.tier_5000000),
+        ('reward', t.tier_reward),
+      ] %}
+        <a href="{{ url_for('pelanggan', tier=key, q=search) }}"
+           class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition
+           {{ 'bg-[#1D5BF2] text-white border-[#1D5BF2]' if tier_filter == key else 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900' }}">
+          {{ label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative">
+        <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="memberSearch" type="search" value="{{ search }}" placeholder="{{ t.search_member }}"
+               class="w-56 rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1D5BF2] focus:outline-none">
+      </div>
+      <button type="button" id="addMemberBtn"
+              class="rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold px-4 py-2 text-xs transition">
+        {{ t.add_member }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Grouped Member Card Grid -->
+  {% for group in grouped %}
+    <section class="member-group space-y-3">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-bold text-slate-800">{{ group_titles[group.key] }}</h2>
+        <span class="rounded-full bg-slate-200/80 text-slate-600 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+          {{ group.members | length }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for c in group.members %}
+          {% set p = c.progress %}
+          {% set is_selected = (selected_customer_id == c.id) %}
+          {% set bar_color = 'bg-emerald-500' if (p.progress_pct >= 85 or p.group_key == 'max') else ('bg-[#1D5BF2]' if p.progress_pct >= 40 else 'bg-amber-500') %}
+          <div class="member-card bg-white rounded-2xl border {{ 'border-[#1D5BF2] ring-1 ring-blue-100' if is_selected else 'border-slate-200/70' }} p-4 shadow-2xs flex flex-col justify-between gap-3.5 transition hover:shadow-sm"
+               data-q="{{ c.name | lower }} {{ c.phone | lower }}">
+            <!-- Header: Avatar, Name, Phone, Edit/Delete -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-11 h-11 rounded-full {{ avatar_colors[c.id % (avatar_colors | length)] }} font-bold text-sm flex items-center justify-center shrink-0">
+                  {{ c.initials }}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-slate-900 truncate">{{ c.name }}</div>
+                  <div class="text-xs text-slate-400 tabular-nums truncate">{{ c.phone }}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button"
+                        data-id="{{ c.id }}" data-name="{{ c.name }}" data-phone="{{ c.phone }}"
+                        class="edit-member-btn w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-[#1D5BF2] flex items-center justify-center transition"
+                        title="{{ t.edit }}">
+                  <svg viewBox="0 0 20 20" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5Z"/>
+                  </svg>
+                </button>
+                <form method="post" action="{{ url_for('pelanggan_hapus', customer_id=c.id) }}"
+                      data-confirm="{{ t.confirm_delete_member }}"
+                      data-confirm-title="{{ t.confirm_title_delete }}"
+                      data-confirm-ok="{{ t.confirm_btn_delete }}"
+                      data-confirm-tone="danger">
+                  <button type="submit" title="{{ t.delete_product }}"
+                          class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center transition">
+                    <svg viewBox="0 0 20 20" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 6h12M8 6V4.5h4V6m-6 0 .6 9.5a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4L14 6"/>
+                    </svg>
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Progress Bar + Ratio -->
+            <div>
+              <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full {{ bar_color }}" style="width: {{ p.progress_pct }}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] mt-1.5 tabular-nums">
+                <span class="font-semibold text-slate-700">
+                  {% if p.next_target %}
+                    {{ p.total_spent | rupiah }} / {{ p.next_target | rupiah }}
+                  {% else %}
+                    {{ p.total_spent | rupiah }}
+                  {% endif %}
+                </span>
+                <span class="text-slate-400 font-medium">{{ p.progress_pct }}%</span>
+              </div>
+
+              <!-- Sequential Milestone Badges (500rb -> 1Jt -> 3Jt -> 5Jt) -->
+              <div class="grid grid-cols-4 gap-1 mt-2.5">
+                {% for m in p.milestones %}
+                  <span class="rounded-lg px-1.5 py-1 text-[10px] font-semibold text-center truncate
+                    {% if m.status == 'unlocked' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                    {% elif m.status == 'active' %}bg-blue-50 text-[#1D5BF2] border border-blue-200
+                    {% else %}bg-slate-50 text-slate-400 border border-slate-100{% endif %}">
+                    {% if m.status == 'unlocked' %}&#10003; {% elif m.status == 'locked' %}&#128274; {% endif %}{{ m.short }}
+                  </span>
+                {% endfor %}
+              </div>
+            </div>
+
+            <!-- Reward Status Pill -->
+            {% if p.rewards_available > 0 %}
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200/70 px-3 py-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center shrink-0">&#10003;</span>
+                  <span class="text-[11px] font-semibold text-emerald-800 truncate">
+                    {{ t.reward_free_bundle }} (&times;{{ p.rewards_available }})
+                  </span>
+                </div>
+                <form method="post" action="{{ url_for('pelanggan_klaim', customer_id=c.id) }}"
+                      data-confirm="{{ t.confirm_claim_reward }}"
+                      data-confirm-title="{{ t.confirm_title_claim }}"
+                      data-confirm-ok="{{ t.confirm_btn_claim }}"
+                      data-confirm-tone="success">
+                  <button type="submit"
+                          class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-semibold shrink-0 transition">
+                    {{ t.claim_reward }}
+                  </button>
+                </form>
+              </div>
+            {% elif p.remaining > 0 %}
+              <div class="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-[11px] text-slate-600">
+                <span class="w-4 h-4 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold flex items-center justify-center shrink-0">&#9733;</span>
+                <span class="truncate"><strong class="text-slate-800 tabular-nums">{{ p.remaining | rupiah }}</strong> {{ t.to_unlock }} {{ t.reward_free_bundle }}</span>
+              </div>
+            {% else %}
+              <div class="flex items-center gap-2 rounded-xl bg-emerald-50/70 border border-emerald-100 px-3 py-2 text-[11px] font-medium text-emerald-700">
+                <span>&#10003; {{ t.all_milestones_unlocked }}</span>
+              </div>
+            {% endif %}
+
+            <!-- Select Member for Transaction -->
+            <form method="post" action="{{ url_for('pelanggan_pilih', customer_id=c.id) }}">
+              <button type="submit"
+                      class="w-full rounded-xl py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition
+                      {{ 'bg-emerald-600 hover:bg-emerald-700 text-white' if is_selected else 'bg-blue-50 hover:bg-[#1D5BF2] text-[#1D5BF2] hover:text-white' }}">
+                {% if is_selected %}
+                  <svg viewBox="0 0 20 20" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
+                  <span>{{ t.selected_member }}</span>
+                {% else %}
+                  <span>{{ t.select_member }}</span>
+                {% endif %}
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <div class="bg-white rounded-2xl border border-slate-200/70 py-14 text-center text-sm text-slate-400">
+      {{ t.no_members }}
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Dialog Tambah / Edit Member (Nama & Nomor Telepon) -->
+<dialog id="memberDialog" class="rounded-2xl p-0 w-full max-w-sm border border-slate-200 shadow-xl">
+  <form method="post" action="{{ url_for('pelanggan_simpan') }}" class="p-6 bg-white space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 id="memberDlgTitle" class="text-lg font-bold text-slate-900">{{ t.modal_add_member }}</h3>
+      <button type="button" id="closeMemberX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+    </div>
+
+    <input type="hidden" name="customer_id" id="mId">
+
+    <div>
+      <label for="mName" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_member_name }}</label>
+      <input id="mName" name="name" required placeholder="Andi Pratama"
+             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1D5BF2] focus:outline-none">
+    </div>
+    <div>
+      <label for="mPhone" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_phone }}</label>
+      <input id="mPhone" name="phone" required placeholder="0812-3456-7890"
+             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums focus:border-[#1D5BF2] focus:outline-none">
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 pt-1">
+      <button type="button" id="cancelMemberBtn"
+              class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 text-sm">
+        {{ t.cancel }}
+      </button>
+      <button type="submit"
+              class="rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold py-2.5 text-sm">
+        {{ t.save }}
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const memberDlg = document.getElementById("memberDialog");
+const ADD_TITLE = {{ t.modal_add_member | tojson }};
+const EDIT_TITLE = {{ t.modal_edit_member | tojson }};
+
+const openMemberForm = (data = {}) => {
+  document.getElementById("memberDlgTitle").textContent = data.id ? EDIT_TITLE : ADD_TITLE;
+  document.getElementById("mId").value = data.id || "";
+  document.getElementById("mName").value = data.name || "";
+  document.getElementById("mPhone").value = data.phone || "";
+  memberDlg.showModal();
+  document.getElementById("mName").focus();
+};
+
+document.getElementById("addMemberBtn").addEventListener("click", () => openMemberForm());
+document.querySelectorAll(".edit-member-btn").forEach(btn => btn.addEventListener("click", () => openMemberForm(btn.dataset)));
+document.getElementById("cancelMemberBtn").addEventListener("click", () => memberDlg.close());
+document.getElementById("closeMemberX").addEventListener("click", () => memberDlg.close());
+memberDlg.addEventListener("click", e => { if (e.target === memberDlg) memberDlg.close(); });
+
+document.getElementById("memberSearch").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll(".member-card").forEach(card => {
+    card.classList.toggle("hidden", q && !card.dataset.q.includes(q));
+  });
+  document.querySelectorAll(".member-group").forEach(group => {
+    const visible = group.querySelectorAll(".member-card:not(.hidden)").length;
+    group.classList.toggle("hidden", visible === 0);
+  });
+});
+</script>
+{% endblock %}

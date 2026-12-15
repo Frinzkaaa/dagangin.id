@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="dBody" x1="35" y1="22" x2="115" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#19C6FF"/>
+      <stop offset="52%" stop-color="#057BFF"/>
+      <stop offset="100%" stop-color="#0A3CE8"/>
+    </linearGradient>
+    <linearGradient id="dGloss" x1="40" y1="104" x2="118" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0650F5"/>
+      <stop offset="100%" stop-color="#0732D8"/>
+    </linearGradient>
+    <linearGradient id="dInner" x1="50" y1="37" x2="102" y2="91" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0756F8"/>
+      <stop offset="100%" stop-color="#0526CF"/>
+    </linearGradient>
+    <linearGradient id="pillGrad" x1="8" y1="64" x2="46" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3FE4FF"/>
+      <stop offset="55%" stop-color="#0EB2FF"/>
+      <stop offset="100%" stop-color="#0576FA"/>
+    </linearGradient>
+    <clipPath id="clipD">
+      <path d="M35 32Q35 22 45 22H74C101 22 118 40 118 64C118 88 101 106 74 106H45Q35 106 35 96Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Bottom speed pill (tucks cleanly into the left edge of D) -->
+  <path d="M21.5 73H38V84H21.5A5.5 5.5 0 0 1 21.5 73Z" fill="url(#pillGrad)" stroke="#0564F0" stroke-width="1.2"/>
+
+  <!-- Outer rounded D body -->
+  <path d="M35 32Q35 22 45 22H74C101 22 118 40 118 64C118 88 101 106 74 106H45Q35 106 35 96Z" fill="url(#dBody)"/>
+
+  <!-- Lower glossy diagonal wave & pill overlap shadows clipped inside D -->
+  <g clip-path="url(#clipD)">
+    <path d="M34 99C67 94 97 80 119 59V108H34Z" fill="url(#dGloss)" opacity="0.55"/>
+    <rect x="28" y="47.5" width="21" height="14" rx="7" fill="#0645E6" opacity="0.72"/>
+    <rect x="28" y="59.5" width="15" height="14" rx="7" fill="#0645E6" opacity="0.72"/>
+  </g>
+
+  <!-- Inner dark-blue D recess -->
+  <path d="M50 43Q50 37 56 37H75C93 37 104 49 104 64C104 79 93 91 75 91H56Q50 91 50 85Z" fill="url(#dInner)"/>
+
+  <!-- Top & middle speed pills overlapping left edge of D -->
+  <rect x="16" y="49" width="30" height="11" rx="5.5" fill="url(#pillGrad)" stroke="#0564F0" stroke-width="1.2"/>
+  <rect x="8" y="61" width="32" height="11" rx="5.5" fill="url(#pillGrad)" stroke="#0564F0" stroke-width="1.2"/>
+
+  <!-- White shopping cart -->
+  <path d="M56 49.5H62.5L69 72.5H89.5" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 54.5H92.5C94.8 54.5 96.2 56.8 95.3 59L90.8 68.2C90.2 69.5 89 70.2 87.5 70.2H68.4Z" fill="#FFFFFF"/>
+  <circle cx="71.5" cy="79.5" r="3.9" fill="#FFFFFF"/>
+  <circle cx="85.5" cy="79.5" r="3.9" fill="#FFFFFF"/>
+</svg>

@@ -10,6 +10,60 @@ from typing import Iterable
 
 TAX_RATE = Decimal("0.10")
 PBKDF2_ITERATIONS = 200_000
+MEMBER_TIERS: tuple[tuple[int, str], ...] = (
+    (500_000, "500rb"),
+    (1_000_000, "1Jt"),
+    (3_000_000, "3Jt"),
+    (5_000_000, "5Jt"),
+)
+
+
+def evaluate_member_progress(
+    total_spent: Decimal | int | float | str,
+    rewards_claimed: int = 0,
+) -> dict:
+    """Hitung progres milestone member secara berjenjang (500rb -> 1Jt -> 3Jt -> 5Jt)."""
+    spent = max(0, int(round_rupiah(total_spent)))
+    claimed = max(0, int(rewards_claimed))
+
+    unlocked_count = sum(1 for threshold, _ in MEMBER_TIERS if spent >= threshold)
+    rewards_available = max(0, unlocked_count - claimed)
+
+    next_target: int | None = None
+    next_short: str | None = None
+    milestones: list[dict] = []
+    for idx, (threshold, short) in enumerate(MEMBER_TIERS):
+        if idx < unlocked_count:
+            status = "unlocked"
+        elif idx == unlocked_count:
+            status = "active"
+            next_target = threshold
+            next_short = short
+        else:
+            status = "locked"
+        milestones.append({"threshold": threshold, "short": short, "status": status})
+
+    if next_target is None:
+        progress_pct = 100
+        remaining = 0
+        group_key = "max"
+    else:
+        progress_pct = min(100, int(round((spent / next_target) * 100)))
+        remaining = max(0, next_target - spent)
+        group_key = str(next_target)
+
+    return {
+        "total_spent": spent,
+        "unlocked_count": unlocked_count,
+        "rewards_claimed": claimed,
+        "rewards_available": rewards_available,
+        "next_target": next_target,
+        "next_short": next_short,
+        "progress_pct": progress_pct,
+        "remaining": remaining,
+        "group_key": group_key,
+        "milestones": milestones,
+    }
 
 
 def round_rupiah(amount: Decimal | int | float | str) -> Decimal:

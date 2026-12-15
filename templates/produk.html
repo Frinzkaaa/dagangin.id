@@ -1,130 +1,407 @@
 {% extends "base.html" %}
-{% block title %}Kelola Produk — Dagangin{% endblock %}
+{% block title %}{{ t.nav_products }} — dagangin{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
-  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-    <h1 class="text-xl font-bold text-slate-900">Kelola Produk</h1>
-    <button type="button" id="addProductBtn"
-            class="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 text-xs transition">
-      + Tambah Produk
-    </button>
-  </div>
+<div class="max-w-6xl mx-auto space-y-5">
+  <!-- 4 KPI Cards -->
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.total_products }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ stats.total }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">{{ t.active_products }}</div>
+    </div>
 
-  <!-- Tabel Produk Minimalis -->
-  <div class="bg-white rounded-2xl border border-slate-100 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-    <div class="overflow-x-auto px-6 py-2">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5BF2] inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.total_stock }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ stats.total_stock }}</div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">{{ t.available_units }}</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.low_stock }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ stats.low }}</div>
+      <div class="text-[11px] text-amber-600 font-medium mt-1">{{ t.needs_restock }}</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-2xs">
+      <span class="w-8 h-8 rounded-lg bg-red-50 text-red-600 inline-flex items-center justify-center mb-3">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
+      </span>
+      <div class="text-xs text-slate-500">{{ t.out_of_stock }}</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{{ stats.empty }}</div>
+      <div class="text-[11px] text-red-600 font-medium mt-1">{{ t.requires_attention }}</div>
+    </div>
+  </section>
+
+  <!-- Product Management Table Card -->
+  <section class="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
+    <div class="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+      <h2 class="text-base font-bold text-slate-900">{{ t.product_management }}</h2>
+
+      <form method="get" action="{{ url_for('produk') }}" class="flex flex-wrap items-center gap-2">
+        <div class="relative">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input id="productSearch" name="q" type="search" value="{{ search }}" placeholder="{{ t.search_product }}"
+                 class="w-56 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <select name="category" onchange="this.form.submit()"
+                class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-[#1D5BF2] focus:outline-none">
+          <option value="Semua" {{ 'selected' if selected_category == 'Semua' }}>{{ t.all_categories }}</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {{ 'selected' if selected_category == cat }}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+        <select name="status" onchange="this.form.submit()"
+                class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-[#1D5BF2] focus:outline-none">
+          <option value="Semua" {{ 'selected' if selected_status == 'Semua' }}>{{ t.all_status }}</option>
+          <option value="in_stock" {{ 'selected' if selected_status == 'in_stock' }}>{{ t.in_stock }}</option>
+          <option value="low_stock" {{ 'selected' if selected_status == 'low_stock' }}>{{ t.low_stock }}</option>
+          <option value="out_of_stock" {{ 'selected' if selected_status == 'out_of_stock' }}>{{ t.out_of_stock }}</option>
+        </select>
+        <button type="button" id="addProductBtn"
+                class="rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold px-4 py-2 text-xs transition">
+          {{ t.add_product }}
+        </button>
+      </form>
+    </div>
+
+    <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="border-b border-slate-100 text-xs font-medium text-slate-500">
-            <th class="py-4 pr-4">Nama</th>
-            <th class="py-4 px-4">Kategori</th>
-            <th class="py-4 px-4">Harga</th>
-            <th class="py-4 px-4">Stok</th>
-            <th class="py-4 pl-4">Aksi</th>
+          <tr class="bg-slate-50/70 border-b border-slate-100 text-xs font-medium text-slate-500">
+            <th class="px-5 py-3">{{ t.col_product }}</th>
+            <th class="px-5 py-3">{{ t.col_sku }}</th>
+            <th class="px-5 py-3">{{ t.col_category }}</th>
+            <th class="px-5 py-3">{{ t.col_price }}</th>
+            <th class="px-5 py-3">{{ t.col_stock }}</th>
+            <th class="px-5 py-3">{{ t.col_status }}</th>
+            <th class="px-5 py-3 text-right">{{ t.col_action }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 text-sm text-slate-800">
+        <tbody class="divide-y divide-slate-100 text-sm">
           {% for p in products %}
-            <tr class="hover:bg-slate-50/70 transition">
-              <td class="py-4 pr-4 font-medium text-slate-900">{{ p.name }}</td>
-              <td class="py-4 px-4 text-slate-600">{{ p.category }}</td>
-              <td class="py-4 px-4 tabular-nums">{{ p.price | rupiah }}</td>
-              <td class="py-4 px-4 tabular-nums {{ 'text-red-600 font-semibold' if p.stock == 0 else 'text-slate-700' }}">{{ p.stock }}</td>
-              <td class="py-4 pl-4 whitespace-nowrap text-xs font-medium">
+            <tr class="prod-row hover:bg-slate-50/70 transition" data-q="{{ p.name | lower }} {{ p.sku | lower }} {{ p.category | lower }}">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  {% if p.image_path %}
+                    <img src="{{ p.image_path }}" alt="{{ p.name }}"
+                         class="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0">
+                  {% else %}
+                    <span class="w-9 h-9 rounded-xl bg-blue-50 text-[#1D5BF2] font-bold text-xs flex items-center justify-center shrink-0">
+                      {{ p.name[:2] | upper }}
+                    </span>
+                  {% endif %}
+                  <div>
+                    <div class="font-semibold text-slate-900">{{ p.name }}</div>
+                    <div class="text-[11px] text-slate-400">{{ p.category }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="px-5 py-3.5 font-mono text-xs text-slate-600">{{ p.sku }}</td>
+              <td class="px-5 py-3.5 text-xs text-slate-600">{{ p.category }}</td>
+              <td class="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">{{ p.price | rupiah }}</td>
+              <td class="px-5 py-3.5 font-semibold text-slate-800 tabular-nums">{{ p.stock }}</td>
+              <td class="px-5 py-3.5">
+                {% if p.stock == 0 %}
+                  <span class="rounded-full bg-red-50 text-red-600 px-2.5 py-1 text-[11px] font-semibold">{{ t.out_of_stock }}</span>
+                {% elif p.stock <= low_threshold %}
+                  <span class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[11px] font-semibold">{{ t.low_stock }}</span>
+                {% else %}
+                  <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[11px] font-semibold">{{ t.in_stock }}</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
+                <button type="button"
+                        data-id="{{ p.id }}" data-sku="{{ p.sku }}" data-name="{{ p.name }}"
+                        data-category="{{ p.category }}" data-price="{{ p.price | rupiah }}" data-stock="{{ p.stock }}"
+                        data-image="{{ p.image_path or '' }}"
+                        class="view-btn rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-2.5 py-1 text-xs font-semibold transition">
+                  {{ t.view }}
+                </button>
                 <button type="button"
                         data-id="{{ p.id }}" data-sku="{{ p.sku }}" data-name="{{ p.name }}"
                         data-category="{{ p.category }}" data-price="{{ p.price | int }}" data-stock="{{ p.stock }}"
-                        class="edit-btn text-blue-600 underline hover:text-blue-800">
-                  Edit
+                        data-image="{{ p.image_path or '' }}"
+                        class="edit-btn rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-2.5 py-1 text-xs font-semibold transition">
+                  {{ t.edit }}
                 </button>
-                <span class="text-slate-400 mx-1">&middot;</span>
-                <form method="post" action="{{ url_for('produk_hapus', product_id=p.id) }}" class="inline"
-                      data-confirm="Hapus produk {{ p.name }} ({{ p.sku }})?"
-                      onsubmit="return confirm(this.dataset.confirm)">
-                  <button type="submit" class="text-blue-600 underline hover:text-red-600">Hapus</button>
-                </form>
               </td>
             </tr>
           {% else %}
             <tr>
-              <td colspan="5" class="py-12 text-center text-slate-400">Belum ada produk.</td>
+              <td colspan="7" class="px-5 py-12 text-center text-sm text-slate-400">{{ t.no_matching_products }}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
+
+    <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+      <span>{{ t.showing }} {{ products | length }} {{ t.of }} {{ total_all }} {{ t.products_unit }}</span>
+      {% if search or selected_category != 'Semua' or selected_status != 'Semua' %}
+        <a href="{{ url_for('produk') }}" class="text-[#1D5BF2] font-semibold hover:underline">{{ t.reset_filter }}</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Bottom 2-Column Row -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-900">{{ t.product_categories }}</h2>
+        <a href="{{ url_for('produk') }}" class="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-3 py-1.5 text-xs font-semibold">
+          {{ t.all_categories }}
+        </a>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {% for cat in category_summary %}
+          <a href="{{ url_for('produk', category=cat.name) }}"
+             class="rounded-xl border border-slate-200/80 hover:border-blue-300 bg-slate-50/60 hover:bg-blue-50/40 p-3 transition">
+            <div class="text-xs font-bold text-slate-900 truncate">{{ cat.name }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">{{ cat.count }} {{ t.products_unit }}</div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-900">{{ t.stock_alerts }}</h2>
+        <a href="{{ url_for('produk', status='low_stock') }}" class="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-3 py-1.5 text-xs font-semibold">
+          {{ t.view_all }}
+        </a>
+      </div>
+      <div class="space-y-3.5">
+        {% for item in stock_alerts %}
+          {% set pct = ((item.stock / low_threshold) * 100) | round | int %}
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-800">{{ item.name }}</span>
+              <span class="tabular-nums {{ 'text-red-600 font-semibold' if item.stock == 0 else 'text-slate-500' }}">
+                {{ t.out_of_stock if item.stock == 0 else item.stock ~ " " ~ t.units_left }}
+              </span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full {{ 'bg-red-500' if item.stock == 0 else 'bg-amber-500' }}" style="width: {{ pct if pct > 4 else (4 if item.stock > 0 else 0) }}%"></div>
+            </div>
+          </div>
+        {% else %}
+          <p class="text-xs text-emerald-600 font-medium py-6 text-center">{{ t.all_stock_safe }}</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 </div>
 
 <!-- Dialog Tambah / Edit Produk -->
 <dialog id="productDialog" class="rounded-2xl p-0 w-full max-w-md border border-slate-200 shadow-xl">
-  <form method="post" action="{{ url_for('produk_simpan') }}" class="p-6 bg-white space-y-3.5">
+  <form method="post" action="{{ url_for('produk_simpan') }}" enctype="multipart/form-data" class="p-6 bg-white space-y-3.5">
     <div class="flex items-center justify-between">
-      <h3 id="dialogTitle" class="text-lg font-bold text-slate-900">Tambah Produk</h3>
+      <h3 id="dialogTitle" class="text-lg font-bold text-slate-900">{{ t.modal_add_product }}</h3>
       <button type="button" id="closeDialogX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
     </div>
 
     <input type="hidden" name="product_id" id="fId">
+    <input type="hidden" name="remove_photo" id="fRemovePhoto" value="0">
+
+    <!-- Foto Produk -->
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1.5">{{ t.field_photo }}</label>
+      <div class="flex items-center gap-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3">
+        <div class="w-16 h-16 rounded-xl border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
+          <img id="photoPreview" src="" alt="" class="hidden w-full h-full object-cover">
+          <svg id="photoPlaceholder" viewBox="0 0 24 24" class="w-6 h-6 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 4"/>
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <label for="fPhoto" class="cursor-pointer inline-flex items-center rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5BF2] px-3 py-1.5 text-xs font-semibold transition">
+              {{ t.choose_photo }}
+            </label>
+            <button type="button" id="removePhotoBtn" class="hidden text-xs font-semibold text-red-500 hover:text-red-700">
+              {{ t.remove_photo }}
+            </button>
+          </div>
+          <input id="fPhoto" name="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+          <p class="text-[11px] text-slate-400 mt-1">{{ t.photo_hint }}</p>
+        </div>
+      </div>
+    </div>
 
     <div>
-      <label for="fSku" class="block text-xs font-semibold text-slate-700 mb-1">SKU / Kode</label>
-      <input id="fSku" name="sku" required placeholder="Contoh: MKN-004"
-             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none">
+      <label for="fSku" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_sku }}</label>
+      <input id="fSku" name="sku" required placeholder="PRD008"
+             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1D5BF2] focus:outline-none">
     </div>
     <div>
-      <label for="fName" class="block text-xs font-semibold text-slate-700 mb-1">Nama</label>
-      <input id="fName" name="name" required placeholder="Contoh: Soto Ayam"
-             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none">
+      <label for="fName" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_name }}</label>
+      <input id="fName" name="name" required placeholder="Cafe Latte"
+             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1D5BF2] focus:outline-none">
     </div>
     <div>
-      <label for="fCat" class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+      <label for="fCat" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_category }}</label>
       <input id="fCat" name="category" required placeholder="Makanan / Minuman / Camilan"
-             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none">
+             class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1D5BF2] focus:outline-none">
     </div>
     <div class="grid grid-cols-2 gap-3">
       <div>
-        <label for="fPrice" class="block text-xs font-semibold text-slate-700 mb-1">Harga (Rp)</label>
-        <input id="fPrice" name="price" type="number" min="0" required placeholder="20000"
-               class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums focus:border-blue-500 focus:outline-none">
+        <label for="fPrice" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_price }}</label>
+        <input id="fPrice" name="price" type="number" min="0" required placeholder="25000"
+               class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums focus:border-[#1D5BF2] focus:outline-none">
       </div>
       <div>
-        <label for="fStock" class="block text-xs font-semibold text-slate-700 mb-1">Stok</label>
+        <label for="fStock" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.field_stock }}</label>
         <input id="fStock" name="stock" type="number" min="0" required placeholder="20"
-               class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums focus:border-blue-500 focus:outline-none">
+               class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums focus:border-[#1D5BF2] focus:outline-none">
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 pt-2">
+    <div class="flex items-center justify-between gap-2 pt-2">
       <button type="button" id="cancelDialogBtn"
-              class="rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 text-sm">
-        Batal
+              class="flex-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 text-sm">
+        {{ t.cancel }}
       </button>
       <button type="submit"
-              class="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 text-sm">
-        Simpan
+              class="flex-1 rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold py-2.5 text-sm">
+        {{ t.save }}
       </button>
     </div>
   </form>
 </dialog>
 
+<!-- Dialog Detail Produk -->
+<dialog id="viewDialog" class="rounded-2xl p-0 w-full max-w-sm border border-slate-200 shadow-xl">
+  <div class="p-6 bg-white space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 id="vName" class="text-lg font-bold text-slate-900"></h3>
+      <button type="button" id="closeViewX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+    </div>
+    <img id="vPhoto" src="" alt="" class="hidden w-full h-40 rounded-xl object-cover border border-slate-200">
+    <dl class="space-y-2 text-sm">
+      <div class="flex justify-between"><dt class="text-slate-500">{{ t.col_sku }}</dt><dd id="vSku" class="font-mono font-semibold text-slate-800"></dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">{{ t.col_category }}</dt><dd id="vCat" class="font-medium text-slate-800"></dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">{{ t.col_price }}</dt><dd id="vPrice" class="font-semibold text-[#1D5BF2] tabular-nums"></dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">{{ t.col_stock }}</dt><dd id="vStock" class="font-semibold text-slate-800 tabular-nums"></dd></div>
+    </dl>
+    <div class="flex items-center gap-2 pt-2">
+      <form id="deleteForm" method="post" action="#" class="flex-1"
+            data-confirm="{{ t.confirm_delete }}"
+            data-confirm-title="{{ t.confirm_title_delete }}"
+            data-confirm-ok="{{ t.confirm_btn_delete }}"
+            data-confirm-tone="danger">
+        <button type="submit" class="w-full rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold py-2 text-xs">
+          {{ t.delete_product }}
+        </button>
+      </form>
+      <button type="button" id="closeViewBtn" class="flex-1 rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold py-2 text-xs">
+        {{ t.close }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
 <script>
-const dlg = document.getElementById("productDialog");
+const prodDlg = document.getElementById("productDialog");
+const viewDlg = document.getElementById("viewDialog");
+const TITLE_ADD = {{ t.modal_add_product | tojson }};
+const TITLE_EDIT = {{ t.modal_edit_product | tojson }};
+const UNITS_LABEL = {{ t.units | tojson }};
+
+const photoInput = document.getElementById("fPhoto");
+const photoPreview = document.getElementById("photoPreview");
+const photoPlaceholder = document.getElementById("photoPlaceholder");
+const removePhotoBtn = document.getElementById("removePhotoBtn");
+const removePhotoField = document.getElementById("fRemovePhoto");
+
+const setPhotoPreview = (src) => {
+  if (src) {
+    photoPreview.src = src;
+    photoPreview.classList.remove("hidden");
+    photoPlaceholder.classList.add("hidden");
+    removePhotoBtn.classList.remove("hidden");
+  } else {
+    photoPreview.src = "";
+    photoPreview.classList.add("hidden");
+    photoPlaceholder.classList.remove("hidden");
+    removePhotoBtn.classList.add("hidden");
+  }
+};
+
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files[0];
+  if (file) {
+    removePhotoField.value = "0";
+    setPhotoPreview(URL.createObjectURL(file));
+  }
+});
+removePhotoBtn.addEventListener("click", () => {
+  photoInput.value = "";
+  removePhotoField.value = "1";
+  setPhotoPreview("");
+});
+
 const openForm = (data = {}) => {
-  document.getElementById("dialogTitle").textContent = data.id ? "Edit Produk" : "Tambah Produk";
+  document.getElementById("dialogTitle").textContent = data.id ? TITLE_EDIT : TITLE_ADD;
   document.getElementById("fId").value = data.id || "";
   document.getElementById("fSku").value = data.sku || "";
   document.getElementById("fName").value = data.name || "";
   document.getElementById("fCat").value = data.category || "";
   document.getElementById("fPrice").value = data.price || "";
   document.getElementById("fStock").value = data.stock ?? "";
-  dlg.showModal();
+  photoInput.value = "";
+  removePhotoField.value = "0";
+  setPhotoPreview(data.image || "");
+  prodDlg.showModal();
 };
 
 document.getElementById("addProductBtn").addEventListener("click", () => openForm());
 document.querySelectorAll(".edit-btn").forEach(btn => btn.addEventListener("click", () => openForm(btn.dataset)));
-document.getElementById("cancelDialogBtn").addEventListener("click", () => dlg.close());
-document.getElementById("closeDialogX").addEventListener("click", () => dlg.close());
-dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+document.getElementById("cancelDialogBtn").addEventListener("click", () => prodDlg.close());
+document.getElementById("closeDialogX").addEventListener("click", () => prodDlg.close());
+prodDlg.addEventListener("click", e => { if (e.target === prodDlg) prodDlg.close(); });
+
+document.querySelectorAll(".view-btn").forEach(btn => btn.addEventListener("click", () => {
+  const d = btn.dataset;
+  document.getElementById("vName").textContent = d.name;
+  document.getElementById("vSku").textContent = d.sku;
+  document.getElementById("vCat").textContent = d.category;
+  document.getElementById("vPrice").textContent = d.price;
+  document.getElementById("vStock").textContent = `${d.stock} ${UNITS_LABEL}`;
+  const vPhoto = document.getElementById("vPhoto");
+  if (d.image) {
+    vPhoto.src = d.image;
+    vPhoto.classList.remove("hidden");
+  } else {
+    vPhoto.src = "";
+    vPhoto.classList.add("hidden");
+  }
+  document.getElementById("deleteForm").action = `/produk/${d.id}/hapus`;
+  viewDlg.showModal();
+}));
+document.getElementById("closeViewBtn").addEventListener("click", () => viewDlg.close());
+document.getElementById("closeViewX").addEventListener("click", () => viewDlg.close());
+viewDlg.addEventListener("click", e => { if (e.target === viewDlg) viewDlg.close(); });
+
+const prodSearch = document.getElementById("productSearch");
+if (prodSearch) {
+  prodSearch.addEventListener("input", e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll(".prod-row").forEach(row => {
+      row.classList.toggle("hidden", q && !row.dataset.q.includes(q));
+    });
+  });
+}
 </script>
 {% endblock %}

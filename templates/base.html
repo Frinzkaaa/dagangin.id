@@ -1,124 +1,182 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Dagangin{% endblock %}</title>
+  <title>{% block title %}dagangin{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     dialog::backdrop {
       background: rgb(15 23 42 / 0.45);
-      backdrop-filter: blur(2px);
+      backdrop-filter: blur(3px);
+    }
+    dialog[open] {
+      animation: modalIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="bg-[#F4F6FA] text-slate-900 antialiased min-h-screen">
+<body class="bg-[#F5F7FB] text-slate-900 antialiased {{ 'h-screen overflow-hidden' if current_user else 'min-h-screen' }}">
 {% if current_user %}
-  <div class="flex min-h-screen">
-    <!-- Slim Icon Rail Sidebar -->
-    <aside class="w-20 shrink-0 bg-white border-r border-slate-100 flex flex-col items-center justify-between py-5 sticky top-0 h-screen z-30">
-      <div class="flex flex-col items-center w-full">
-        <a href="{{ url_for('kasir') }}" aria-label="Dagangin"
-           class="w-11 h-11 rounded-xl bg-blue-600 text-white font-bold text-lg flex items-center justify-center shadow-sm mb-7">
-          D
+  <div class="flex h-screen overflow-hidden">
+    <!-- Full Royal-Blue Sidebar (paten) -->
+    <aside class="w-60 shrink-0 bg-[#1D5BF2] text-white flex flex-col justify-between h-screen overflow-hidden select-none">
+      <div class="p-4">
+        <!-- Brand -->
+        <a href="{{ url_for('kasir') }}" class="flex items-center gap-3 px-2 py-2 mb-5">
+          <span class="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-sm shrink-0">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="dagangin" class="w-full h-full object-contain">
+          </span>
+          <span class="text-xl font-bold tracking-tight text-white">dagangin</span>
         </a>
 
-        <nav class="flex flex-col items-center gap-3 w-full px-3">
-          <!-- Kasir -->
-          <a href="{{ url_for('kasir') }}" aria-label="Kasir"
-             class="group relative w-12 h-12 rounded-2xl flex items-center justify-center transition
-             {{ 'bg-blue-50 ring-1 ring-blue-200' if request.endpoint == 'kasir' else 'hover:bg-slate-50' }}">
-            <svg viewBox="0 0 28 28" class="w-7 h-7" fill="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="g-kasir" x1="14" y1="6" x2="14" y2="23" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.35"/>
-                  <stop offset="65%" stop-color="#3B82F6" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <rect x="9" y="5" width="10" height="3.2" rx="1.6" fill="#2563EB"/>
-              <rect x="5" y="8" width="18" height="14" rx="4.5" fill="url(#g-kasir)" stroke="#0F172A" stroke-width="2"/>
-              <path d="M16.5 17.5h2.8" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <span role="tooltip"
-                  class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium whitespace-nowrap shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150">
-              Kasir
-            </span>
-          </a>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-blue-200/80 px-3 mb-2">
+          {{ t.main_menu }}
+        </div>
 
-          {% if current_user.role == "admin" %}
-            <!-- Produk -->
-            <a href="{{ url_for('produk') }}" aria-label="Kelola Produk"
-               class="group relative w-12 h-12 rounded-2xl flex items-center justify-center transition
-               {{ 'bg-blue-50 ring-1 ring-blue-200' if request.endpoint == 'produk' else 'hover:bg-slate-50' }}">
-              <svg viewBox="0 0 28 28" class="w-7 h-7" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="g-produk" x1="14" y1="7" x2="14" y2="23" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#F97316" stop-opacity="0.32"/>
-                    <stop offset="70%" stop-color="#F97316" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path d="M10.5 8a3.5 3.5 0 0 1 7 0" fill="#FB7185"/>
-                <path d="M7.5 9.2C7.8 7.9 8.9 7 10.2 7h7.6c1.3 0 2.4.9 2.7 2.2l1.4 8.2A3.6 3.6 0 0 1 18.3 22H9.7a3.6 3.6 0 0 1-3.6-4.6l1.4-8.2Z"
-                      fill="url(#g-produk)" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"/>
-                <circle cx="11.2" cy="12" r="1.2" fill="#0F172A"/>
-                <circle cx="16.8" cy="12" r="1.2" fill="#0F172A"/>
+        {% set ep = request.endpoint %}
+        {% set cur_section = request.view_args.get('section', '') if request.view_args else '' %}
+
+        <nav class="space-y-1 text-sm">
+          {% if 'kasir' in user_perms %}
+            <a href="{{ url_for('kasir') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'kasir' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
               </svg>
-              <span role="tooltip"
-                    class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium whitespace-nowrap shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150">
-                Produk
-              </span>
+              <span>{{ t.nav_dashboard }}</span>
             </a>
+          {% endif %}
 
-            <!-- Laporan -->
-            <a href="{{ url_for('laporan') }}" aria-label="Laporan"
-               class="group relative w-12 h-12 rounded-2xl flex items-center justify-center transition
-               {{ 'bg-blue-50 ring-1 ring-blue-200' if request.endpoint == 'laporan' else 'hover:bg-slate-50' }}">
-              <svg viewBox="0 0 28 28" class="w-7 h-7" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="g-laporan" x1="14" y1="6" x2="14" y2="23" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#22C55E" stop-opacity="0.35"/>
-                    <stop offset="68%" stop-color="#22C55E" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <rect x="10.5" y="4.8" width="7" height="3.2" rx="1.6" fill="#16A34A"/>
-                <rect x="5" y="8" width="18" height="14" rx="4.5" fill="url(#g-laporan)" stroke="#0F172A" stroke-width="2"/>
-                <path d="M9.5 13.5h5.5M9.5 17.2h3" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+          {% if 'laporan' in user_perms %}
+            <a href="{{ url_for('laporan') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'laporan' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>
+                <path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h9.2a1.5 1.5 0 0 0 1.4-1.1L21 8H6.5"/>
               </svg>
-              <span role="tooltip"
-                    class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium whitespace-nowrap shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150">
-                Laporan
-              </span>
+              <span>{{ t.nav_sales }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'produk' in user_perms %}
+            <a href="{{ url_for('produk') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'produk' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/>
+              </svg>
+              <span>{{ t.nav_products }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'pelanggan' in user_perms %}
+            <a href="{{ url_for('pelanggan') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'pelanggan' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+              <span>{{ t.nav_customers }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'pesanan' in user_perms %}
+            <a href="{{ url_for('pesanan') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'pesanan' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5V3Z"/>
+                <path d="M9 8h6M9 12h6M9 16h4"/>
+              </svg>
+              <span>{{ t.nav_orders }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'reports' in user_perms %}
+            <a href="{{ url_for('reports') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'reports' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 20V10M12 20V4M6 20v-6"/>
+              </svg>
+              <span>{{ t.nav_reports }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'karyawan' in user_perms %}
+            <a href="{{ url_for('karyawan') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'karyawan' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+              </svg>
+              <span>{{ t.nav_employees }}</span>
+            </a>
+          {% endif %}
+
+          {% if 'settings' in user_perms %}
+            <a href="{{ url_for('pengaturan') }}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition
+               {{ 'bg-white text-[#1D5BF2] font-semibold shadow-sm' if ep == 'pengaturan' else 'text-blue-100 hover:bg-white/10 hover:text-white font-medium' }}">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>
+              </svg>
+              <span>{{ t.nav_settings }}</span>
             </a>
           {% endif %}
         </nav>
       </div>
 
-      <!-- Keluar -->
-      <form method="post" action="{{ url_for('logout') }}">
-        <button type="submit" aria-label="Keluar"
-                class="group relative w-12 h-12 rounded-2xl flex items-center justify-center hover:bg-red-50 transition">
-          <svg viewBox="0 0 28 28" class="w-7 h-7" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="g-keluar" x1="22" y1="14" x2="8" y2="14" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#EF4444" stop-opacity="0.32"/>
-                <stop offset="70%" stop-color="#EF4444" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-            <path d="M15.5 7H10a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4h5.5"
-                  fill="url(#g-keluar)" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
-            <path d="M13 14h9m0 0-3-3m3 3-3 3" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span role="tooltip"
-                class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium whitespace-nowrap shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150">
-            Keluar
-          </span>
-        </button>
-      </form>
+      <!-- Bottom: Language Switcher + User Profile -->
+      <div>
+        <div class="px-4 pb-3">
+          <div class="flex items-center justify-between rounded-xl bg-white/10 p-1 text-[11px] font-semibold">
+            <a href="{{ url_for('set_language', code='id') }}"
+               class="flex-1 text-center py-1 rounded-lg transition {{ 'bg-white text-[#1D5BF2] shadow-2xs' if lang == 'id' else 'text-blue-100 hover:text-white' }}">
+              ID · Indonesia
+            </a>
+            <a href="{{ url_for('set_language', code='en') }}"
+               class="flex-1 text-center py-1 rounded-lg transition {{ 'bg-white text-[#1D5BF2] shadow-2xs' if lang == 'en' else 'text-blue-100 hover:text-white' }}">
+              EN · English
+            </a>
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-white/15 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-full bg-white text-[#1D5BF2] font-bold text-xs flex items-center justify-center shrink-0">
+              {{ user_initials }}
+            </span>
+            <div class="min-w-0 leading-tight">
+              <div class="text-xs font-semibold text-white truncate">{{ current_user.full_name }}</div>
+              <div class="text-[11px] text-blue-200">{{ t.role_admin if current_user.role == "admin" else (t.role_manager if current_user.role == "manager" else t.role_kasir) }}</div>
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button type="submit" title="{{ t.logout }}" aria-label="{{ t.logout }}"
+                    class="w-8 h-8 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white flex items-center justify-center transition">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </div>
     </aside>
 
     <!-- Konten Utama -->
-    <main class="flex-1 min-w-0 px-7 py-6">
+    <main class="flex-1 min-w-0 h-screen {% block main_class %}px-7 py-6 overflow-y-auto{% endblock %}">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           <div class="mb-4 space-y-2">
@@ -140,5 +198,83 @@
 {% else %}
   {% block auth_content %}{% endblock %}
 {% endif %}
+
+<!-- Global Modern Confirmation Modal -->
+<dialog id="confirmModal" class="rounded-2xl p-0 w-full max-w-sm border border-slate-200/80 shadow-2xl overflow-hidden">
+  <div class="p-6 bg-white text-center">
+    <div id="cmIconWrap" class="w-12 h-12 rounded-2xl mx-auto mb-3.5 flex items-center justify-center bg-red-50 text-red-600">
+      <svg id="cmIconDanger" viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <svg id="cmIconSuccess" viewBox="0 0 24 24" class="w-6 h-6 hidden" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>
+      </svg>
+    </div>
+    <h3 id="cmTitle" class="text-base font-bold text-slate-900">{{ t.confirm_title_default }}</h3>
+    <p id="cmMessage" class="text-xs text-slate-500 mt-1.5 leading-relaxed"></p>
+    <div class="grid grid-cols-2 gap-2.5 mt-5">
+      <button type="button" id="cmCancelBtn"
+              class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 text-xs transition">
+        {{ t.cancel }}
+      </button>
+      <button type="button" id="cmOkBtn"
+              class="rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 text-xs transition">
+        {{ t.confirm_btn_ok }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const modal = document.getElementById("confirmModal");
+  const titleEl = document.getElementById("cmTitle");
+  const msgEl = document.getElementById("cmMessage");
+  const iconWrap = document.getElementById("cmIconWrap");
+  const iconDanger = document.getElementById("cmIconDanger");
+  const iconSuccess = document.getElementById("cmIconSuccess");
+  const okBtn = document.getElementById("cmOkBtn");
+  const cancelBtn = document.getElementById("cmCancelBtn");
+  const defaultTitle = {{ t.confirm_title_default | tojson }};
+  const defaultOk = {{ t.confirm_btn_ok | tojson }};
+  let pendingForm = null;
+
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+    e.preventDefault();
+    pendingForm = form;
+
+    const tone = form.dataset.confirmTone || "danger";
+    titleEl.textContent = form.dataset.confirmTitle || defaultTitle;
+    msgEl.textContent = form.dataset.confirm;
+    okBtn.textContent = form.dataset.confirmOk || defaultOk;
+
+    if (tone === "success") {
+      iconWrap.className = "w-12 h-12 rounded-2xl mx-auto mb-3.5 flex items-center justify-center bg-emerald-50 text-emerald-600";
+      iconDanger.classList.add("hidden");
+      iconSuccess.classList.remove("hidden");
+      okBtn.className = "rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-xs transition";
+    } else {
+      iconWrap.className = "w-12 h-12 rounded-2xl mx-auto mb-3.5 flex items-center justify-center bg-red-50 text-red-600";
+      iconDanger.classList.remove("hidden");
+      iconSuccess.classList.add("hidden");
+      okBtn.className = "rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 text-xs transition";
+    }
+    modal.showModal();
+  });
+
+  okBtn.addEventListener("click", () => {
+    const form = pendingForm;
+    pendingForm = null;
+    modal.close();
+    if (form) form.submit();
+  });
+  const dismiss = () => { pendingForm = null; modal.close(); };
+  cancelBtn.addEventListener("click", dismiss);
+  modal.addEventListener("click", (e) => { if (e.target === modal) dismiss(); });
+})();
+</script>
 </body>
 </html>

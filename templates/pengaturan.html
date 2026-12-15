@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_settings }} — dagangin{% endblock %}
+
+{% block content %}
+{% set pay_labels = {'Tunai': t.pay_cash, 'QRIS': t.pay_qris, 'Debit': t.pay_debit, 'Midtrans': t.pay_midtrans} %}
+
+<div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+  <!-- Kiri: Form Pengaturan Utama -->
+  <form method="post" action="{{ url_for('pengaturan_simpan') }}" class="lg:col-span-7 space-y-5">
+    <!-- 1. Profil Toko -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs space-y-3.5">
+      <h2 class="text-sm font-bold text-slate-900 pb-2.5 border-b border-slate-100">{{ t.set_store_profile }}</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="sName" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_store_name }}</label>
+          <input id="sName" name="store_name" required value="{{ settings.store_name }}"
+                 class="live-receipt w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <div>
+          <label for="sTagline" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_store_tagline }}</label>
+          <input id="sTagline" name="store_tagline" value="{{ settings.store_tagline }}" placeholder="Coffee & Eatery / NPWP"
+                 class="live-receipt w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div class="sm:col-span-7">
+          <label for="sAddr" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_store_address }}</label>
+          <input id="sAddr" name="store_address" value="{{ settings.store_address }}"
+                 class="live-receipt w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <div class="sm:col-span-5">
+          <label for="sPhone" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_store_phone }}</label>
+          <input id="sPhone" name="store_phone" value="{{ settings.store_phone }}"
+                 class="live-receipt w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm tabular-nums focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Pajak & Metode Pembayaran -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs space-y-4">
+      <h2 class="text-sm font-bold text-slate-900 pb-2.5 border-b border-slate-100">{{ t.set_tax_payment }}</h2>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input id="sTaxEnabled" type="checkbox" name="tax_enabled" value="1"
+                 {{ 'checked' if settings.tax_enabled }}
+                 class="live-receipt w-4 h-4 rounded border-slate-300 text-[#1D5BF2] focus:ring-[#1D5BF2]">
+          <span>{{ t.set_tax_enabled }}</span>
+        </label>
+
+        <div class="flex items-center gap-2">
+          <label for="sTaxPct" class="text-xs font-medium text-slate-500">{{ t.set_tax_percent }}</label>
+          <input id="sTaxPct" name="tax_percent" type="number" min="0" max="50" value="{{ settings.tax_percent_raw }}"
+                 class="live-receipt w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-center font-semibold tabular-nums focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-semibold text-slate-700 mb-2">{{ t.set_active_payments }}</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {% for pm in all_payment_methods %}
+            <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/40 px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" name="enabled_payments" value="{{ pm }}"
+                     {{ 'checked' if pm in settings.enabled_payments }}
+                     class="w-4 h-4 rounded border-slate-300 text-[#1D5BF2] focus:ring-[#1D5BF2]">
+              <span>{{ pay_labels[pm] }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Struk & Cetak -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs space-y-3.5">
+      <h2 class="text-sm font-bold text-slate-900 pb-2.5 border-b border-slate-100">{{ t.set_receipt_section }}</h2>
+
+      <div>
+        <label for="sFooter" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_receipt_footer }}</label>
+        <textarea id="sFooter" name="receipt_footer" rows="2"
+                  class="live-receipt w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">{{ settings.receipt_footer }}</textarea>
+      </div>
+
+      <div class="flex flex-wrap gap-4 pt-1">
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+          <input id="sShowCashier" type="checkbox" name="receipt_show_cashier" value="1"
+                 {{ 'checked' if settings.receipt_show_cashier }}
+                 class="live-receipt w-4 h-4 rounded border-slate-300 text-[#1D5BF2]">
+          <span>{{ t.set_receipt_show_cashier }}</span>
+        </label>
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+          <input id="sShowCustomer" type="checkbox" name="receipt_show_customer" value="1"
+                 {{ 'checked' if settings.receipt_show_customer }}
+                 class="live-receipt w-4 h-4 rounded border-slate-300 text-[#1D5BF2]">
+          <span>{{ t.set_receipt_show_customer }}</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 4. Inventaris & Preferensi -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs space-y-3.5">
+      <h2 class="text-sm font-bold text-slate-900 pb-2.5 border-b border-slate-100">{{ t.set_inventory_pref }}</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="sLowStock" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_low_stock }}</label>
+          <input id="sLowStock" name="low_stock_threshold" type="number" min="1" max="500" value="{{ settings.low_stock_threshold }}"
+                 class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm tabular-nums focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <div>
+          <label for="sLang" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_default_lang }}</label>
+          <select id="sLang" name="default_lang"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-[#1D5BF2] focus:outline-none">
+            <option value="id" {{ 'selected' if settings.default_lang == 'id' }}>Indonesia (ID)</option>
+            <option value="en" {{ 'selected' if settings.default_lang == 'en' }}>English (EN)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button type="submit"
+                class="w-full rounded-xl bg-[#1D5BF2] hover:bg-blue-700 text-white font-semibold py-2.5 text-sm transition">
+          {{ t.set_save_all }}
+        </button>
+      </div>
+    </section>
+  </form>
+
+  <!-- Kanan: Live Receipt Preview, Status Sistem, & Keamanan Akun -->
+  <div class="lg:col-span-5 space-y-5">
+    <!-- Live Receipt Preview -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <h2 class="text-sm font-bold text-slate-900 mb-3">{{ t.set_receipt_preview }}</h2>
+      <pre id="liveReceiptBox"
+           class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-[11px] font-mono leading-relaxed text-slate-800 overflow-x-auto"></pre>
+    </section>
+
+    <!-- Status Sistem & Integrasi -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs space-y-3">
+      <h2 class="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">{{ t.set_system_status }}</h2>
+
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-medium text-slate-700">{{ t.set_db_status }}</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold {{ 'bg-emerald-50 text-emerald-700' if db_ok else 'bg-red-50 text-red-600' }}">
+          <span class="w-1.5 h-1.5 rounded-full {{ 'bg-emerald-500' if db_ok else 'bg-red-500' }}"></span>
+          {{ t.set_connected if db_ok else t.set_disconnected }}
+        </span>
+      </div>
+
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-medium text-slate-700">{{ t.set_midtrans_status }}</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold {{ 'bg-blue-50 text-[#1D5BF2]' if midtrans.configured else 'bg-amber-50 text-amber-700' }}">
+          <span class="w-1.5 h-1.5 rounded-full {{ 'bg-[#1D5BF2]' if midtrans.configured else 'bg-amber-500' }}"></span>
+          {% if midtrans.configured %}
+            {{ t.set_configured }} ({{ 'Production' if midtrans.is_production else 'Sandbox' }})
+          {% else %}
+            {{ t.set_not_configured }}
+          {% endif %}
+        </span>
+      </div>
+    </section>
+
+    <!-- Keamanan Akun (Ubah Password Sendiri) -->
+    <section class="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-2xs">
+      <h2 class="text-sm font-bold text-slate-900 pb-2.5 border-b border-slate-100 mb-3.5">{{ t.set_security_title }}</h2>
+      <form method="post" action="{{ url_for('pengaturan_password') }}" class="space-y-3">
+        <div>
+          <label for="oldPw" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_old_pw }}</label>
+          <input id="oldPw" name="old_password" type="password" required
+                 class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <div>
+          <label for="newPw" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_new_pw }}</label>
+          <input id="newPw" name="new_password" type="password" required minlength="4"
+                 class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <div>
+          <label for="confirmPw" class="block text-xs font-semibold text-slate-700 mb-1">{{ t.set_confirm_pw }}</label>
+          <input id="confirmPw" name="confirm_password" type="password" required minlength="4"
+                 class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-[#1D5BF2] focus:outline-none">
+        </div>
+        <button type="submit"
+                class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 text-xs transition">
+          {{ t.set_change_pw_btn }}
+        </button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<script>
+const W = 38;
+const center = (s) => {
+  const txt = String(s).slice(0, W);
+  const pad = Math.max(0, Math.floor((W - txt.length) / 2));
+  return " ".repeat(pad) + txt;
+};
+const row = (l, r) => l + " ".repeat(Math.max(1, W - l.length - r.length)) + r;
+const fmtRp = (n) => "Rp" + Math.round(n).toLocaleString("id-ID");
+
+function updatePreview() {
+  const name = document.getElementById("sName").value.trim() || "DAGANGIN F&B POS";
+  const tag = document.getElementById("sTagline").value.trim();
+  const addr = document.getElementById("sAddr").value.trim();
+  const phone = document.getElementById("sPhone").value.trim();
+  const footer = document.getElementById("sFooter").value.trim() || "Terima kasih telah berbelanja!";
+  const showCashier = document.getElementById("sShowCashier").checked;
+  const showCust = document.getElementById("sShowCustomer").checked;
+  const taxOn = document.getElementById("sTaxEnabled").checked;
+  const taxPct = taxOn ? Math.max(0, Math.min(50, Number(document.getElementById("sTaxPct").value) || 0)) : 0;
+
+  const subtotal = 31000;
+  const tax = Math.round(subtotal * (taxPct / 100));
+  const total = subtotal + tax;
+  const sep = "=".repeat(W), dash = "-".repeat(W);
+
+  const lines = [sep, center(name)];
+  if (tag) lines.push(center(tag));
+  if (addr) lines.push(center(addr));
+  if (phone) lines.push(center(phone));
+  lines.push(sep, row("No. Struk", "INV-20261216-0001"), row("Tanggal", "16/12/2026 10:30"));
+  if (showCashier) lines.push(row("Kasir", {{ current_user.full_name | tojson }}));
+  if (showCust) lines.push(row("Pelanggan", "Andi Pratama"), row("Layanan", "Dine In (Meja 04)"));
+  lines.push(
+    dash,
+    "Nasi Goreng Spesial", row("  1 x Rp25.000", "Rp25.000"),
+    "Es Teh Manis", row("  1 x Rp6.000", "Rp6.000"),
+    dash,
+    row("Subtotal", fmtRp(subtotal)),
+    row(`Pajak (${taxPct}%)`, fmtRp(tax)),
+    row("TOTAL", fmtRp(total)),
+    dash,
+    row("Tunai", fmtRp(50000)),
+    row("Kembalian", fmtRp(50000 - total)),
+    sep,
+  );
+  footer.split("\n").forEach(f => { if (f.trim()) lines.push(center(f.trim())); });
+  lines.push(sep);
+  document.getElementById("liveReceiptBox").textContent = lines.join("\n");
+}
+
+document.querySelectorAll(".live-receipt").forEach(el => {
+  el.addEventListener("input", updatePreview);
+  el.addEventListener("change", updatePreview);
+});
+updatePreview();
+</script>
+{% endblock %}
