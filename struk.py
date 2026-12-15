@@ -11,8 +11,9 @@ import zipfile
 from logic import format_rupiah
 
 BASE_DIR = Path(__file__).resolve().parent
-RECEIPTS_DIR = BASE_DIR / "receipts"
-REPORTS_DIR = BASE_DIR / "reports"
+_OUTPUT_BASE = Path("/tmp/dagangin") if os.getenv("VERCEL") else BASE_DIR
+RECEIPTS_DIR = _OUTPUT_BASE / "receipts"
+REPORTS_DIR = _OUTPUT_BASE / "reports"
 RECEIPT_WIDTH = 42
 
 

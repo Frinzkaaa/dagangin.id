@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import date, datetime, timedelta
 from functools import wraps
 import os
@@ -58,29 +59,50 @@ UPLOAD_DIR = BASE_DIR / "static" / "uploads" / "products"
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
 
+MIME_BY_EXT = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+
+
 def _save_product_photo(file_storage) -> str | None:
     if not file_storage or not file_storage.filename:
         return None
     ext = Path(file_storage.filename).suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTS:
         raise ValueError("Format foto harus PNG, JPG, WEBP, atau GIF.")
+    if os.getenv("VERCEL"):
+        raw = file_storage.read()
+        if len(raw) > 1_500_000:
+            raise ValueError("Ukuran foto maksimal 1.5 MB pada mode cloud.")
+        b64 = base64.b64encode(raw).decode("ascii")
+        return f"data:{MIME_BY_EXT[ext]};base64,{b64}"
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}{ext}"
     file_storage.save(UPLOAD_DIR / filename)
     return f"/static/uploads/products/{filename}"
 
 
-def create_app(db: Database | None = None) -> Flask:
-    app = Flask(__name__)
+def _configure_app(app: Flask, db: Database | None = None) -> Flask:
     app.secret_key = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(32))
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     database = db or Database()
     app.config["DB"] = database
-    try:
-        if hasattr(database, "ensure_migrations"):
+    migrated = False
+
+    @app.before_request
+    def _ensure_db_ready() -> None:
+        nonlocal migrated
+        if migrated or not hasattr(database, "ensure_migrations"):
+            return
+        try:
             database.ensure_migrations()
-    except Exception:
-        pass
+            migrated = True
+        except Exception:
+            pass
 
     app.jinja_env.filters["rupiah"] = format_rupiah
 
@@ -863,3 +885,12 @@ def create_app(db: Database | None = None) -> Flask:
         return send_file(path, as_attachment=True, download_name=path.name)
 
     return app
+
+
+def create_app(db: Database | None = None) -> Flask:
+    return _configure_app(Flask(__name__), db=db)
+
+
+# Top-level Flask instance untuk deteksi otomatis Vercel
+app = Flask(__name__)
+_configure_app(app)

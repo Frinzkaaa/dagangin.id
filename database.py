@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 import os
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 import psycopg
@@ -120,17 +121,38 @@ def parse_permissions(raw: str | list[str] | None, role: str = "kasir") -> list[
 
 @dataclass(frozen=True)
 class DBConfig:
-    host: str = os.getenv("DB_HOST", "localhost")
-    port: int = int(os.getenv("DB_PORT", "5432"))
-    dbname: str = os.getenv("DB_NAME", "dagangin")
-    user: str = os.getenv("DB_USER", "dagangin")
-    password: str = os.getenv("DB_PASSWORD", "dagangin_pass")
+    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "").strip())
+    database_url_unpooled: str = field(
+        default_factory=lambda: os.getenv("DATABASE_URL_UNPOOLED", "").strip()
+    )
+    host: str = field(default_factory=lambda: os.getenv("DB_HOST", "localhost"))
+    port: int = field(default_factory=lambda: int(os.getenv("DB_PORT", "5432")))
+    dbname: str = field(default_factory=lambda: os.getenv("DB_NAME", "dagangin"))
+    user: str = field(default_factory=lambda: os.getenv("DB_USER", "dagangin"))
+    password: str = field(default_factory=lambda: os.getenv("DB_PASSWORD", "dagangin_pass"))
 
-    def conninfo(self) -> str:
+    @property
+    def is_pooled_url(self) -> bool:
+        return bool(self.database_url) and "-pooler" in self.database_url
+
+    def conninfo(self, direct: bool = False) -> str:
+        url = (self.database_url_unpooled or self.database_url) if direct else (self.database_url or self.database_url_unpooled)
+        if url:
+            return url
         return (
             f"host={self.host} port={self.port} dbname={self.dbname} "
-            f"user={self.user} password={self.password} connect_timeout=5"
+            f"user={self.user} password={self.password} connect_timeout=10"
         )
+
+    def display_target(self) -> str:
+        url = self.database_url or self.database_url_unpooled
+        if url:
+            parsed = urlparse(url)
+            host = parsed.hostname or "postgres"
+            port = parsed.port or 5432
+            dbname = (parsed.path or "").lstrip("/") or "neondb"
+            return f"{host}:{port}/{dbname}"
+        return f"{self.host}:{self.port}/{self.dbname}"
 
 
 class DatabaseError(Exception):
@@ -162,8 +184,12 @@ class Database:
         self.config = config or DBConfig()
 
     @contextmanager
-    def _cursor(self, transactional: bool = False) -> Iterator[psycopg.Cursor]:
-        conn = psycopg.connect(self.config.conninfo(), row_factory=dict_row)
+    def _cursor(self, transactional: bool = False, direct: bool = False) -> Iterator[psycopg.Cursor]:
+        # Neon PgBouncer transaction pooling requires disabling server-side prepared statements.
+        connect_kwargs: dict = {"row_factory": dict_row, "connect_timeout": 10}
+        if not direct and self.config.is_pooled_url:
+            connect_kwargs["prepare_threshold"] = None
+        conn = psycopg.connect(self.config.conninfo(direct=direct), **connect_kwargs)
         try:
             if transactional:
                 with conn.transaction():
@@ -180,18 +206,24 @@ class Database:
             with self._cursor() as cur:
                 cur.execute("SELECT 1")
                 cur.fetchone()
-            return True, f"Terhubung ({self.config.host}:{self.config.port}/{self.config.dbname})"
+            return True, f"Terhubung ({self.config.display_target()})"
         except Exception as exc:
             return False, f"Gagal terhubung ke PostgreSQL: {exc}"
 
     def init_schema(self, schema_path: Path | str | None = None) -> None:
         sql = (Path(schema_path) if schema_path else BASE_DIR / "schema.sql").read_text(encoding="utf-8")
-        with self._cursor(transactional=True) as cur:
+        with self._cursor(transactional=True, direct=True) as cur:
             cur.execute(sql)
 
     def ensure_migrations(self) -> None:
-        """Migrasi ringan agar database lama otomatis mendapat kolom & tabel terbaru."""
-        with self._cursor(transactional=True) as cur:
+        """Inisialisasi schema awal (jika kosong) & migrasi ringan agar kolom/tabel selalu terbaru."""
+        with self._cursor(direct=True) as cur:
+            cur.execute("SELECT to_regclass('public.users') AS tbl")
+            has_users = bool((cur.fetchone() or {}).get("tbl"))
+        if not has_users:
+            self.init_schema()
+
+        with self._cursor(transactional=True, direct=True) as cur:
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS store_settings (
@@ -218,8 +250,9 @@ class Database:
                 (",".join(ROLE_DEFAULT_PERMISSIONS["kasir"]),),
             )
             cur.execute(
-                "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_path VARCHAR(255) NOT NULL DEFAULT ''"
+                "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_path TEXT NOT NULL DEFAULT ''"
             )
+            cur.execute("ALTER TABLE products ALTER COLUMN image_path TYPE TEXT")
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS customers (
