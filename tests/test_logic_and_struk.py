@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from logic import (
+from dagangin.logic import (
     Cart,
     calculate_change,
     calculate_totals,
@@ -22,8 +22,10 @@ from logic import (
     parse_rupiah,
     verify_password,
 )
-from midtrans import MidtransError, build_snap_payload, create_snap_token
-from struk import (
+from dagangin.services import (
+    MidtransError,
+    build_snap_payload,
+    create_snap_token,
     render_daily_report_text,
     render_receipt_text,
     save_daily_report_csv,
@@ -54,7 +56,7 @@ class TestLogic(unittest.TestCase):
         self.assertTrue(verify_password("rahasia123", hashed))
         self.assertFalse(verify_password("salah", hashed))
 
-        schema_sql = (ROOT / "schema.sql").read_text(encoding="utf-8")
+        schema_sql = (ROOT / "sql" / "schema.sql").read_text(encoding="utf-8")
         hashes = re.findall(r"pbkdf2_sha256\$\d+\$[0-9a-f]+\$[0-9a-f]+", schema_sql)
         self.assertEqual(len(hashes), 2)
         self.assertTrue(verify_password("admin123", hashes[0]))

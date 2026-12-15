@@ -25,25 +25,49 @@ Aplikasi kasir (*Point of Sale*) desktop sederhana untuk usaha F&B/UMKM mengguna
 
 ```text
 dagangin.id/
-├── main.py                # Launcher window desktop pywebview (atau mode --web)
-├── app.py                 # Backend Flask & routing berbasis role
-├── database.py            # Data Access Layer PostgreSQL (psycopg 3)
-├── logic.py               # Logika keranjang, pajak 10%, Rupiah, hash password
-├── struk.py               # Generator ekspor struk (PDF, DOCX) & laporan (PDF, CSV, DOCX)
-├── midtrans.py            # Integrasi Midtrans Snap API (stdlib Python)
-├── schema.sql             # Schema tabel PostgreSQL & data awal
-├── docker-compose.yml     # Konfigurasi PostgreSQL 16
-├── requirements.txt       # Daftar dependensi Python
-├── .env.example           # Contoh konfigurasi environment
-├── templates/
-│   ├── base.html          # Layout sidebar & Tailwind CSS
-│   ├── login.html         # Halaman Login
-│   ├── kasir.html         # Halaman Kasir & Keranjang
-│   ├── produk.html        # Halaman Kelola Produk & Stok
-│   └── laporan.html       # Halaman Laporan Penjualan Harian
-└── tests/
-    ├── test_logic_and_struk.py
-    └── test_database_integration.py
+├── app.py                   # Entrypoint Flask (Vercel WSGI)
+├── main.py                  # Launcher desktop pywebview (atau mode --web)
+├── vercel.json              # Konfigurasi Vercel (region sin1 + Python runtime)
+├── docker-compose.yml       # PostgreSQL 16 lokal
+├── neon.ts                  # Konfigurasi Neon PostgreSQL
+├── requirements.txt         # Dependensi web / Vercel
+├── requirements-desktop.txt # Dependensi tambahan desktop (pywebview, pytest)
+├── tailwind.config.js       # Konfigurasi build Tailwind CSS
+├── package.json             # Script build CSS (`npm run build:css`) & Neon
+├── .env.example             # Contoh konfigurasi environment
+├── dagangin/                # Paket inti aplikasi
+│   ├── __init__.py          # App factory Flask & context processor
+│   ├── config.py            # Konfigurasi path & mode lokal/Vercel
+│   ├── i18n.py              # Kamus dua bahasa (ID & EN)
+│   ├── logic.py             # Logika keranjang, pajak, Rupiah, loyalty, hash password
+│   ├── db/                  # Data Access Layer PostgreSQL per domain
+│   │   ├── connection.py    # Pool reuse per thread & migrasi schema
+│   │   ├── settings.py      # Pengaturan toko + cache TTL
+│   │   ├── users.py         # Autentikasi & karyawan (RBAC)
+│   │   ├── products.py      # Katalog produk & kategori
+│   │   ├── customers.py     # Member loyalty & klaim reward
+│   │   ├── orders.py        # Transaksi ACID & monitoring pesanan
+│   │   └── reports.py       # Laporan penjualan & komprehensif
+│   ├── routes/              # Modular Flask routes per fitur
+│   │   ├── auth.py          # Login, logout, bahasa
+│   │   ├── kasir.py         # Kasir POS, checkout, Midtrans, struk
+│   │   ├── produk.py        # Kelola produk & stok
+│   │   ├── pelanggan.py     # Member & reward
+│   │   ├── pesanan.py       # Monitoring pesanan
+│   │   ├── laporan.py       # Penjualan, pusat laporan, & ekspor
+│   │   ├── karyawan.py      # Kelola karyawan & hak akses
+│   │   └── pengaturan.py    # Pengaturan toko & ganti password
+│   └── services/            # Layanan eksternal & generator file
+│       ├── media.py         # Upload foto produk (lokal / base64 Vercel)
+│       ├── midtrans.py      # Midtrans Snap API (stdlib)
+│       └── struk.py         # Ekspor struk & laporan (PDF, CSV, DOCX)
+├── sql/
+│   └── schema.sql           # Schema tabel PostgreSQL, indeks, & data awal
+├── static/
+│   ├── css/                 # Source (`input.css`) & bundle minified (`app.css`)
+│   └── img/                 # Logo aplikasi (`logo.svg`)
+├── templates/               # Template Jinja2
+└── tests/                   # Unit & integration tests
 ```
 
 ## Prasyarat
@@ -56,7 +80,7 @@ dagangin.id/
 
 ## Cara Menjalankan
 
-1. **Jalankan PostgreSQL** (tabel & data awal otomatis dibuat dari `schema.sql`):
+1. **Jalankan PostgreSQL** (tabel & data awal otomatis dibuat dari `sql/schema.sql`):
    ```bash
    docker compose up -d
    ```
@@ -65,9 +89,9 @@ dagangin.id/
    ```bash
    python3 -m venv .venv --system-site-packages
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -r requirements-desktop.txt
    ```
-   *(Flag `--system-site-packages` di Linux memastikan `pywebview` dapat memakai `python3-gi` sistem.)*
+   *(Untuk rebuild CSS Tailwind setelah mengubah class di `templates/`, jalankan `npm run build:css`.)*
 
 3. **Jalankan aplikasi desktop**:
    ```bash

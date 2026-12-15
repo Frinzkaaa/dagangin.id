@@ -8,7 +8,7 @@ import unittest
 import uuid
 
 try:
-    from database import Database, DatabaseError
+    from dagangin.db import Database, DatabaseError
     HAS_DB_DEPS = True
 except ModuleNotFoundError:
     HAS_DB_DEPS = False

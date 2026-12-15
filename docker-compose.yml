@@ -12,7 +12,7 @@ services:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - dagangin_pgdata:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-dagangin} -d ${DB_NAME:-dagangin}"]
       interval: 5s

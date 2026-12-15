@@ -70,8 +70,10 @@ CREATE TABLE IF NOT EXISTS transaction_items (
     line_total NUMERIC(12, 2) NOT NULL CHECK (line_total >= 0)
 );
 
-CREATE INDEX IF NOT EXISTS idx_products_active_name ON products (is_active, name);
+CREATE INDEX IF NOT EXISTS idx_products_active_cat_name ON products (is_active, category, name);
 CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_status_created ON transactions (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_customer_id ON transactions (customer_id);
 CREATE INDEX IF NOT EXISTS idx_transaction_items_tx_id ON transaction_items (transaction_id);
 
 -- Akun bawaan (password: admin123 dan kasir123)

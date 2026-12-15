@@ -8,12 +8,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 import zipfile
 
-from logic import format_rupiah
+from dagangin.config import RECEIPTS_DIR, REPORTS_DIR
+from dagangin.logic import format_rupiah
 
-BASE_DIR = Path(__file__).resolve().parent
-_OUTPUT_BASE = Path("/tmp/dagangin") if os.getenv("VERCEL") else BASE_DIR
-RECEIPTS_DIR = _OUTPUT_BASE / "receipts"
-REPORTS_DIR = _OUTPUT_BASE / "reports"
 RECEIPT_WIDTH = 42
 
 
