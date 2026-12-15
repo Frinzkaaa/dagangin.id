@@ -31,6 +31,9 @@ from dagangin.services import (
     save_daily_report_csv,
     save_daily_report_docx,
     save_daily_report_pdf,
+    save_full_report_csv,
+    save_full_report_docx,
+    save_full_report_pdf,
     save_receipt_docx,
     save_receipt_pdf,
 )
@@ -185,8 +188,8 @@ class TestEkspor(unittest.TestCase):
             self.assertIn("[Content_Types].xml", zf.namelist())
             self.assertIn("word/document.xml", zf.namelist())
             xml_bytes = zf.read("word/document.xml")
-            ET.fromstring(xml_bytes)  # pastikan XML valid (termasuk karakter &)
-            self.assertIn(expected_text, xml_bytes.decode("utf-8"))
+            root = ET.fromstring(xml_bytes)  # pastikan XML valid (termasuk karakter &)
+            self.assertIn(expected_text, "".join(root.itertext()))
 
     def test_save_receipt_pdf_and_docx(self) -> None:
         tx = self._sample_tx()
@@ -207,6 +210,136 @@ class TestEkspor(unittest.TestCase):
 
             self._assert_valid_docx(docx_path, "INV-20261215-0001")
 
+    def test_multipage_a4_pdf_and_full_report_exports(self) -> None:
+        settings = {
+            "store_name": "Kopi & Dapur Dagangin",
+            "store_address": "Jl. Kemang Raya No. 42",
+            "store_phone": "021-7192-4880",
+        }
+        txs = [
+            {
+                "invoice_number": f"INV-20261215-{i:04d}",
+                "created_at": datetime(2026, 12, 15, 10 + (i % 10), i % 60),
+                "cashier_name": "Dina Anggraini",
+                "payment_method": "QRIS",
+                "status": "completed",
+                "item_count": 2,
+                "total": Decimal("55000"),
+            }
+            for i in range(1, 56)
+        ]
+        sales = {
+            "period": "7d",
+            "date": date(2026, 12, 15),
+            "range_label": "09/12/2026 - 15/12/2026",
+            "transaction_count": 55,
+            "total_items_sold": 110,
+            "total_subtotal": Decimal("2750000"),
+            "total_tax": Decimal("275000"),
+            "total_revenue": Decimal("3025000"),
+            "transactions": txs,
+            "top_products": [
+                {"product_name": "Kopi Susu Gula Aren", "qty_sold": 60, "revenue": Decimal("1320000")},
+                {"product_name": "Nasi Goreng Kampung", "qty_sold": 50, "revenue": Decimal("1430000")},
+            ],
+        }
+        full_data = {
+            "sales": sales,
+            "payment_breakdown": [{"method": "QRIS", "tx_count": 55, "revenue": Decimal("3025000")}],
+            "order_type_breakdown": [{"order_type": "Dine In", "tx_count": 55, "revenue": Decimal("3025000")}],
+            "category_sales": [{"category": "Kopi", "qty_sold": 60, "revenue": Decimal("1320000")}],
+            "order_stats": {
+                "completed": {"count": 55, "amount": Decimal("3025000")},
+                "in_progress": {"count": 0, "amount": Decimal("0")},
+                "cancelled": {"count": 1, "amount": Decimal("44000")},
+                "total_all": 56,
+                "cancel_rate": 1.8,
+            },
+            "cancelled_orders": [
+                {
+                    "invoice_number": "INV-20261215-0099",
+                    "created_at": datetime(2026, 12, 15, 14, 10),
+                    "cashier_name": "Bagas Saputra",
+                    "customer_name": "Siti Rahma",
+                    "payment_method": "Tunai",
+                    "total": Decimal("44000"),
+                }
+            ],
+            "inventory_summary": {
+                "total_sku": 2,
+                "total_units": 38,
+                "total_valuation": Decimal("836000"),
+                "low_count": 0,
+                "empty_count": 1,
+                "low_threshold": 10,
+            },
+            "inventory_items": [
+                {
+                    "sku": "KPI-001",
+                    "name": "Kopi Susu Gula Aren",
+                    "category": "Kopi",
+                    "price": Decimal("22000"),
+                    "stock": 38,
+                    "stock_value": Decimal("836000"),
+                    "period_sold": 60,
+                },
+                {
+                    "sku": "CML-004",
+                    "name": "Dimsum Ayam Udang",
+                    "category": "Camilan",
+                    "price": Decimal("26000"),
+                    "stock": 0,
+                    "stock_value": Decimal("0"),
+                    "period_sold": 12,
+                },
+            ],
+            "cashier_performance": [
+                {
+                    "cashier_name": "Dina Anggraini",
+                    "role": "kasir",
+                    "valid_count": 55,
+                    "cancelled_count": 1,
+                    "cash_total": Decimal("500000"),
+                    "non_cash_total": Decimal("2525000"),
+                    "total_sales": Decimal("3025000"),
+                    "avg_ticket": 55000,
+                }
+            ],
+            "member_summary": {"total_members": 1, "member_tx_share": 40.0, "rewards_ready": 1},
+            "members": [
+                {
+                    "name": "Siti Rahma",
+                    "phone": "0813-9876-5432",
+                    "period_tx": 3,
+                    "period_spent": Decimal("180000"),
+                    "total_spent": Decimal("750000"),
+                    "progress": {"rewards_available": 1, "rewards_claimed": 0},
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            daily_pdf = save_daily_report_pdf(sales, tmp, settings=settings).read_bytes()
+            self.assertIn(b"/MediaBox [0 0 595 842]", daily_pdf)
+            self.assertIn(b"/BaseFont /Helvetica-Bold", daily_pdf)
+            self.assertIn(b"Halaman 2 dari", daily_pdf)
+            self.assertIn(b"Kopi & Dapur Dagangin", daily_pdf)
+
+            full_pdf = save_full_report_pdf(full_data, tmp, settings=settings).read_bytes()
+            self.assertIn(b"/MediaBox [0 0 595 842]", full_pdf)
+            self.assertIn(b"INV-20261215-0099", full_pdf)
+            self.assertIn(b"Dina Anggraini", full_pdf)
+
+            full_docx = save_full_report_docx(full_data, tmp, settings=settings)
+            self._assert_valid_docx(full_docx, "Kopi & Dapur Dagangin")
+            self._assert_valid_docx(full_docx, "INV-20261215-0099")
+
+            full_csv = save_full_report_csv(full_data, tmp, settings=settings)
+            csv_text = full_csv.read_text(encoding="utf-8-sig")
+            self.assertIn("Kopi & Dapur Dagangin", csv_text)
+            self.assertIn("Habis", csv_text)
+            self.assertIn("INV-20261215-0099", csv_text)
+
     def test_save_daily_report_pdf_csv_docx(self) -> None:
         report = self._sample_report()
         self.assertIn("Rp47.300", render_daily_report_text(report))
@@ -226,6 +359,136 @@ class TestEkspor(unittest.TestCase):
             self.assertTrue(any("47300" in r for r in rows))
 
             self._assert_valid_docx(docx_path, "INV-20261215-0001")
+
+    def test_multipage_a4_pdf_and_full_report_exports(self) -> None:
+        settings = {
+            "store_name": "Kopi & Dapur Dagangin",
+            "store_address": "Jl. Kemang Raya No. 42",
+            "store_phone": "021-7192-4880",
+        }
+        txs = [
+            {
+                "invoice_number": f"INV-20261215-{i:04d}",
+                "created_at": datetime(2026, 12, 15, 10 + (i % 10), i % 60),
+                "cashier_name": "Dina Anggraini",
+                "payment_method": "QRIS",
+                "status": "completed",
+                "item_count": 2,
+                "total": Decimal("55000"),
+            }
+            for i in range(1, 56)
+        ]
+        sales = {
+            "period": "7d",
+            "date": date(2026, 12, 15),
+            "range_label": "09/12/2026 - 15/12/2026",
+            "transaction_count": 55,
+            "total_items_sold": 110,
+            "total_subtotal": Decimal("2750000"),
+            "total_tax": Decimal("275000"),
+            "total_revenue": Decimal("3025000"),
+            "transactions": txs,
+            "top_products": [
+                {"product_name": "Kopi Susu Gula Aren", "qty_sold": 60, "revenue": Decimal("1320000")},
+                {"product_name": "Nasi Goreng Kampung", "qty_sold": 50, "revenue": Decimal("1430000")},
+            ],
+        }
+        full_data = {
+            "sales": sales,
+            "payment_breakdown": [{"method": "QRIS", "tx_count": 55, "revenue": Decimal("3025000")}],
+            "order_type_breakdown": [{"order_type": "Dine In", "tx_count": 55, "revenue": Decimal("3025000")}],
+            "category_sales": [{"category": "Kopi", "qty_sold": 60, "revenue": Decimal("1320000")}],
+            "order_stats": {
+                "completed": {"count": 55, "amount": Decimal("3025000")},
+                "in_progress": {"count": 0, "amount": Decimal("0")},
+                "cancelled": {"count": 1, "amount": Decimal("44000")},
+                "total_all": 56,
+                "cancel_rate": 1.8,
+            },
+            "cancelled_orders": [
+                {
+                    "invoice_number": "INV-20261215-0099",
+                    "created_at": datetime(2026, 12, 15, 14, 10),
+                    "cashier_name": "Bagas Saputra",
+                    "customer_name": "Siti Rahma",
+                    "payment_method": "Tunai",
+                    "total": Decimal("44000"),
+                }
+            ],
+            "inventory_summary": {
+                "total_sku": 2,
+                "total_units": 38,
+                "total_valuation": Decimal("836000"),
+                "low_count": 0,
+                "empty_count": 1,
+                "low_threshold": 10,
+            },
+            "inventory_items": [
+                {
+                    "sku": "KPI-001",
+                    "name": "Kopi Susu Gula Aren",
+                    "category": "Kopi",
+                    "price": Decimal("22000"),
+                    "stock": 38,
+                    "stock_value": Decimal("836000"),
+                    "period_sold": 60,
+                },
+                {
+                    "sku": "CML-004",
+                    "name": "Dimsum Ayam Udang",
+                    "category": "Camilan",
+                    "price": Decimal("26000"),
+                    "stock": 0,
+                    "stock_value": Decimal("0"),
+                    "period_sold": 12,
+                },
+            ],
+            "cashier_performance": [
+                {
+                    "cashier_name": "Dina Anggraini",
+                    "role": "kasir",
+                    "valid_count": 55,
+                    "cancelled_count": 1,
+                    "cash_total": Decimal("500000"),
+                    "non_cash_total": Decimal("2525000"),
+                    "total_sales": Decimal("3025000"),
+                    "avg_ticket": 55000,
+                }
+            ],
+            "member_summary": {"total_members": 1, "member_tx_share": 40.0, "rewards_ready": 1},
+            "members": [
+                {
+                    "name": "Siti Rahma",
+                    "phone": "0813-9876-5432",
+                    "period_tx": 3,
+                    "period_spent": Decimal("180000"),
+                    "total_spent": Decimal("750000"),
+                    "progress": {"rewards_available": 1, "rewards_claimed": 0},
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            daily_pdf = save_daily_report_pdf(sales, tmp, settings=settings).read_bytes()
+            self.assertIn(b"/MediaBox [0 0 595 842]", daily_pdf)
+            self.assertIn(b"/BaseFont /Helvetica-Bold", daily_pdf)
+            self.assertIn(b"Halaman 2 dari", daily_pdf)
+            self.assertIn(b"Kopi & Dapur Dagangin", daily_pdf)
+
+            full_pdf = save_full_report_pdf(full_data, tmp, settings=settings).read_bytes()
+            self.assertIn(b"/MediaBox [0 0 595 842]", full_pdf)
+            self.assertIn(b"INV-20261215-0099", full_pdf)
+            self.assertIn(b"Dina Anggraini", full_pdf)
+
+            full_docx = save_full_report_docx(full_data, tmp, settings=settings)
+            self._assert_valid_docx(full_docx, "Kopi & Dapur Dagangin")
+            self._assert_valid_docx(full_docx, "INV-20261215-0099")
+
+            full_csv = save_full_report_csv(full_data, tmp, settings=settings)
+            csv_text = full_csv.read_text(encoding="utf-8-sig")
+            self.assertIn("Kopi & Dapur Dagangin", csv_text)
+            self.assertIn("Habis", csv_text)
+            self.assertIn("INV-20261215-0099", csv_text)
 
     def test_midtrans_payload_and_missing_key(self) -> None:
         payload = build_snap_payload(

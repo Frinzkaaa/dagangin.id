@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from flask import Flask, render_template, request, send_file
 
-from dagangin.routes import get_db, login_required, parse_date_arg, parse_period_arg
+from dagangin.routes import get_app_settings, get_db, login_required, parse_date_arg, parse_period_arg
 from dagangin.services import (
     save_daily_report_csv,
     save_daily_report_docx,
@@ -56,7 +56,7 @@ def register(app: Flask) -> None:
         selected = parse_date_arg(request.args.get("date"))
         period = parse_period_arg(request.args.get("period"))
         report = get_db().get_sales_report(period, selected)
-        path = exporters[ext](report)
+        path = exporters[ext](report, settings=get_app_settings())
         return send_file(path, as_attachment=True, download_name=path.name)
 
     @app.get("/reports")
@@ -92,5 +92,5 @@ def register(app: Flask) -> None:
         selected = parse_date_arg(request.args.get("date"))
         period = parse_period_arg(request.args.get("period"))
         data = get_db().get_comprehensive_report(period, selected)
-        path = exporters[ext](data)
+        path = exporters[ext](data, settings=get_app_settings())
         return send_file(path, as_attachment=True, download_name=path.name)
