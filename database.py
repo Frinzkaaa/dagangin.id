@@ -119,12 +119,19 @@ def parse_permissions(raw: str | list[str] | None, role: str = "kasir") -> list[
     return [p for p in ALL_PERMISSIONS if p in chosen] or ["kasir"]
 
 
+def _env_url(name: str) -> str:
+    # Toleran terhadap nilai yang ditempel dengan tanda kutip atau baris tambahan dari .env.
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return ""
+    first = raw.split()[0].strip("\"'")
+    return first
+
+
 @dataclass(frozen=True)
 class DBConfig:
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "").strip())
-    database_url_unpooled: str = field(
-        default_factory=lambda: os.getenv("DATABASE_URL_UNPOOLED", "").strip()
-    )
+    database_url: str = field(default_factory=lambda: _env_url("DATABASE_URL"))
+    database_url_unpooled: str = field(default_factory=lambda: _env_url("DATABASE_URL_UNPOOLED"))
     host: str = field(default_factory=lambda: os.getenv("DB_HOST", "localhost"))
     port: int = field(default_factory=lambda: int(os.getenv("DB_PORT", "5432")))
     dbname: str = field(default_factory=lambda: os.getenv("DB_NAME", "dagangin"))
