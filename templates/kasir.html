@@ -1,0 +1,501 @@
+{% extends "base.html" %}
+{% block title %}Kasir — Dagangin{% endblock %}
+
+{% block content %}
+<div id="posLayout" class="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto">
+  <!-- Kiri: Katalog Menu -->
+  <section class="flex-1 min-w-0 w-full">
+    <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-3 mb-5">
+      <h1 class="text-xl font-bold text-slate-900">Dagangin</h1>
+      <div>
+        <input id="searchInput" type="search" placeholder="Cari menu..."
+               class="w-full rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+      </div>
+      <div class="hidden md:block"></div>
+    </div>
+
+    <!-- Filter Kategori -->
+    <div id="categoryTabs" class="flex flex-wrap gap-2 mb-6">
+      <button type="button" data-cat="Semua"
+              class="cat-btn rounded-full px-5 py-2 text-xs font-semibold border border-blue-500 bg-blue-50 text-blue-600 transition">
+        Semua
+      </button>
+      {% for cat in categories %}
+        <button type="button" data-cat="{{ cat }}"
+                class="cat-btn rounded-full px-5 py-2 text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          {{ cat }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <!-- Grid Kartu Menu -->
+    <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+
+  <!-- Kanan: Panel Pesanan (muncul otomatis saat ada item dipilih) -->
+  <aside id="orderPanel"
+         class="hidden w-full lg:w-[375px] xl:w-[395px] shrink-0 bg-white rounded-2xl border border-slate-100 shadow-sm p-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] flex flex-col">
+    <!-- Header Pesanan -->
+    <div class="flex items-start justify-between gap-2 pb-3.5">
+      <div class="min-w-0 flex-1">
+        <div id="orderLabelDisplay" class="text-base font-bold text-slate-900 truncate">Pesanan Baru</div>
+        <input id="orderLabelInput" type="text" value="Pesanan Baru" placeholder="Nama meja / pelanggan"
+               class="hidden w-full rounded-lg border border-blue-400 px-2.5 py-1 text-sm font-semibold text-slate-900 focus:outline-none">
+        <div class="text-xs text-slate-400 mt-0.5">{{ current_user.full_name }} &middot; <span id="orderCountText">0 item</span></div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="editLabelBtn" title="Ubah nama pesanan / meja" aria-label="Ubah nama pesanan"
+                class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+          <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5Z"/>
+          </svg>
+        </button>
+        <button type="button" id="clearCartBtn" title="Kosongkan pesanan" aria-label="Kosongkan pesanan"
+                class="w-9 h-9 rounded-full bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition">
+          <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5m-6.5 0 .7 10.2a1.5 1.5 0 0 0 1.5 1.3h4.6a1.5 1.5 0 0 0 1.5-1.3l.7-10.2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tipe Pesanan (Dine In / Take Away / Delivery) -->
+    <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 mb-3.5 text-xs font-semibold">
+      <button type="button" data-type="Dine In" class="type-btn rounded-lg py-2 bg-blue-50 text-blue-600 shadow-xs transition">Dine In</button>
+      <button type="button" data-type="Take Away" class="type-btn rounded-lg py-2 text-slate-600 hover:text-slate-900 transition">Take Away</button>
+      <button type="button" data-type="Delivery" class="type-btn rounded-lg py-2 text-slate-600 hover:text-slate-900 transition">Delivery</button>
+    </div>
+
+    <!-- Daftar Item Pesanan -->
+    <div id="orderItems" class="flex-1 overflow-y-auto space-y-2.5 pr-0.5 min-h-[110px]"></div>
+
+    <!-- Ringkasan Harga -->
+    <div class="mt-3.5 rounded-xl bg-slate-50 p-3.5 space-y-1.5 text-xs">
+      <div class="flex justify-between text-slate-500">
+        <span>Subtotal</span>
+        <span id="subtotalText" class="font-semibold text-slate-800 tabular-nums">Rp0</span>
+      </div>
+      <div class="flex justify-between text-slate-500">
+        <span>Pajak (10%)</span>
+        <span id="taxText" class="font-semibold text-slate-800 tabular-nums">Rp0</span>
+      </div>
+      <div class="border-t border-dashed border-slate-200 my-1.5"></div>
+      <div class="flex justify-between items-baseline text-sm">
+        <span class="font-bold text-slate-900">Total Belanja</span>
+        <span id="totalText" class="text-base font-bold text-slate-900 tabular-nums">Rp0</span>
+      </div>
+    </div>
+
+    <!-- Metode Pembayaran -->
+    <div class="grid grid-cols-2 gap-2 mt-3.5">
+      <button type="button" data-pay="Tunai"
+              class="pay-btn rounded-xl border border-blue-500 bg-blue-50 text-blue-600 py-2.5 flex flex-col items-center gap-1 transition">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Tunai</span>
+      </button>
+      <button type="button" data-pay="Midtrans"
+              class="pay-btn rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 py-2.5 flex flex-col items-center gap-1 transition">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Midtrans</span>
+      </button>
+    </div>
+
+    <!-- Info Midtrans -->
+    <div id="midtransSection" class="hidden mt-3 rounded-xl px-3.5 py-2.5 text-xs border
+      {{ 'bg-blue-50 border-blue-100 text-blue-700' if midtrans.configured else 'bg-amber-50 border-amber-200 text-amber-800' }}">
+      {% if midtrans.configured %}
+        QRIS, GoPay, Virtual Account, &amp; Kartu via Midtrans Snap ({{ 'Production' if midtrans.is_production else 'Sandbox' }}).
+      {% else %}
+        Isi <code class="font-mono font-semibold">MIDTRANS_SERVER_KEY</code> &amp; <code class="font-mono font-semibold">MIDTRANS_CLIENT_KEY</code> di file <code class="font-mono font-semibold">.env</code> untuk mengaktifkan Midtrans Snap.
+      {% endif %}
+    </div>
+
+    <!-- Input Uang Diterima & Kembalian (Tunai) -->
+    <div id="cashSection" class="mt-3 space-y-2">
+      <div class="flex items-center gap-2">
+        <input id="cashInput" type="text" inputmode="numeric" placeholder="Uang diterima (Rp)"
+               class="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-xs tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+        <button type="button" data-quick="exact"
+                class="quick-btn rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-700 shrink-0">
+          Uang Pas
+        </button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-quick="20000" class="quick-btn rounded-lg bg-slate-100 hover:bg-slate-200 py-1 text-[11px] font-semibold text-slate-700">20rb</button>
+        <button type="button" data-quick="50000" class="quick-btn rounded-lg bg-slate-100 hover:bg-slate-200 py-1 text-[11px] font-semibold text-slate-700">50rb</button>
+        <button type="button" data-quick="100000" class="quick-btn rounded-lg bg-slate-100 hover:bg-slate-200 py-1 text-[11px] font-semibold text-slate-700">100rb</button>
+      </div>
+      <div class="flex items-center justify-between text-xs px-1">
+        <span class="text-slate-500 font-medium">Kembalian</span>
+        <span id="changeText" class="font-bold text-slate-500 tabular-nums">Rp0</span>
+      </div>
+    </div>
+
+    <p id="checkoutError" class="hidden mt-2 text-xs font-medium text-red-600"></p>
+
+    <button type="button" id="confirmPayBtn"
+            class="mt-3.5 w-full rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold py-3 text-sm transition">
+      Bayar &amp; Cetak Struk
+    </button>
+  </aside>
+</div>
+
+<!-- Dialog Struk -->
+<dialog id="receiptDialog" class="rounded-2xl p-0 w-full max-w-md border border-slate-200 shadow-xl">
+  <div class="p-6 bg-white">
+    <div class="flex items-start justify-between mb-3">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">Struk Transaksi</h3>
+        <p id="receiptSavedMsg" class="text-xs text-emerald-600 font-medium"></p>
+      </div>
+      <button type="button" id="closeReceiptX" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+    </div>
+    <pre id="receiptPreview"
+         class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs font-mono leading-relaxed overflow-x-auto max-h-96"></pre>
+    <div class="grid grid-cols-3 gap-2 mt-4">
+      <a id="downloadPdf" href="#" class="text-center rounded-full bg-blue-50 hover:bg-blue-100 py-2 text-xs font-semibold text-blue-600">Unduh PDF</a>
+      <a id="downloadDocx" href="#" class="text-center rounded-full border border-slate-200 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">Unduh DOCX</a>
+      <button type="button" id="closeReceiptBtn" class="rounded-full bg-blue-600 hover:bg-blue-700 py-2 text-xs font-semibold text-white">Selesai</button>
+    </div>
+  </div>
+</dialog>
+
+{% if midtrans.configured %}
+<script src="{{ midtrans.snap_js_url }}" data-client-key="{{ midtrans.client_key }}"></script>
+{% endif %}
+
+<script>
+const PRODUCTS = {{ products | tojson }};
+const TAX_RATE = 0.10;
+const TINTS = ["#FDE7D0", "#FAF0C8", "#FADBD8", "#E8DDD0", "#FCE1C2", "#F5ECC3"];
+const state = {
+  category: "Semua",
+  search: "",
+  orderType: "Dine In",
+  payment: "Tunai",
+  cart: new Map(),
+};
+
+const fmtRp = (n) => (n < 0 ? "-Rp" : "Rp") + Math.abs(Math.round(n)).toLocaleString("id-ID");
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const parseRp = (raw) => {
+  const clean = raw.replace(/^rp\.?\s*/i, "").replace(/[.,\s]/g, "");
+  return /^\d+$/.test(clean) ? Number(clean) : null;
+};
+const tintFor = (id) => TINTS[PRODUCTS.findIndex(p => p.id === id) % TINTS.length] || TINTS[0];
+
+function cartTotals() {
+  let subtotal = 0, count = 0;
+  for (const item of state.cart.values()) {
+    subtotal += item.price * item.qty;
+    count += item.qty;
+  }
+  const tax = Math.round(subtotal * TAX_RATE);
+  return { subtotal, tax, total: subtotal + tax, count };
+}
+
+function renderCatalog() {
+  const grid = document.getElementById("catalogGrid");
+  const hasOrder = state.cart.size > 0;
+  grid.className = hasOrder
+    ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
+    : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5";
+
+  const q = state.search.toLowerCase();
+  const filtered = PRODUCTS.filter(p =>
+    (state.category === "Semua" || p.category === state.category) &&
+    (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+  );
+
+  if (!filtered.length) {
+    grid.innerHTML = `<p class="col-span-full text-center text-sm text-slate-400 py-16">Menu tidak ditemukan.</p>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => {
+    const qty = state.cart.get(p.id)?.qty || 0;
+    const empty = p.stock <= 0;
+    const tint = tintFor(p.id);
+    return `
+      <div class="bg-white rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] border ${qty > 0 ? "border-blue-200" : "border-slate-100"} flex flex-col items-center text-center ${empty ? "opacity-60" : ""} transition">
+        <div class="w-full h-36 rounded-xl flex items-center justify-center text-xs text-slate-500" style="background:${tint}">
+          Foto menu
+        </div>
+        <div class="text-sm font-bold text-slate-900 mt-3 leading-snug">${esc(p.name)}</div>
+        <div class="text-xs text-slate-400 mt-0.5 tabular-nums">${empty ? "Stok habis" : "Stok " + p.stock}</div>
+        <div class="text-sm font-bold text-blue-600 mt-1 tabular-nums">${fmtRp(p.price)}</div>
+        <div class="flex items-center justify-center gap-4 mt-3 mb-1">
+          <button type="button" onclick="stepQty(${p.id}, -1)" ${qty === 0 ? "disabled" : ""}
+                  class="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-slate-700 text-base flex items-center justify-center transition">
+            &minus;
+          </button>
+          <span class="w-5 text-sm font-bold text-slate-900 tabular-nums">${qty}</span>
+          <button type="button" onclick="stepQty(${p.id}, 1)" ${empty || qty >= p.stock ? "disabled" : ""}
+                  class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-base flex items-center justify-center transition">
+            +
+          </button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function renderOrderPanel() {
+  const panel = document.getElementById("orderPanel");
+  const { subtotal, tax, total, count } = cartTotals();
+  panel.classList.toggle("hidden", count === 0);
+  if (count === 0) return;
+
+  document.getElementById("orderCountText").textContent = `${count} item`;
+  document.getElementById("subtotalText").textContent = fmtRp(subtotal);
+  document.getElementById("taxText").textContent = fmtRp(tax);
+  document.getElementById("totalText").textContent = fmtRp(total);
+
+  document.getElementById("orderItems").innerHTML = [...state.cart.values()].map(item => `
+    <div class="rounded-xl border border-slate-100 bg-white p-2.5 flex items-center gap-2.5">
+      <div class="w-11 h-11 rounded-lg shrink-0 flex items-center justify-center text-[10px] text-slate-500 font-medium" style="background:${tintFor(item.id)}">
+        Menu
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-2">
+          <div class="text-xs font-bold text-slate-900 leading-snug truncate">${esc(item.name)}</div>
+          <button type="button" onclick="removeItem(${item.id})" title="Hapus item"
+                  class="text-slate-300 hover:text-red-500 text-sm leading-none shrink-0">&times;</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="text-[11px] font-semibold text-blue-600 tabular-nums">
+            ${fmtRp(item.price)} <span class="text-slate-400 font-normal">&times;${item.qty}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepQty(${item.id}, -1)"
+                    class="w-6 h-6 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center">&minus;</button>
+            <span class="w-5 text-center text-xs font-bold text-slate-900 tabular-nums">${item.qty}</span>
+            <button type="button" onclick="stepQty(${item.id}, 1)" ${item.qty >= item.stock ? "disabled" : ""}
+                    class="w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center justify-center">+</button>
+          </div>
+        </div>
+        <div class="text-right text-[11px] font-bold text-slate-800 tabular-nums mt-1">${fmtRp(item.price * item.qty)}</div>
+      </div>
+    </div>`).join("");
+
+  updateChange();
+}
+
+function showErr(msg) {
+  const el = document.getElementById("checkoutError");
+  el.textContent = msg || "";
+  el.classList.toggle("hidden", !msg);
+}
+
+function stepQty(id, delta) {
+  showErr("");
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  const cur = state.cart.get(id)?.qty || 0;
+  const next = cur + delta;
+  if (next <= 0) state.cart.delete(id);
+  else if (next <= p.stock) state.cart.set(id, { ...p, qty: next });
+  renderCatalog();
+  renderOrderPanel();
+}
+
+function removeItem(id) {
+  showErr("");
+  state.cart.delete(id);
+  renderCatalog();
+  renderOrderPanel();
+}
+
+function updateChange() {
+  const el = document.getElementById("changeText");
+  const { total } = cartTotals();
+  if (state.payment !== "Tunai") {
+    el.textContent = "Rp0";
+    el.className = "font-bold text-emerald-600 tabular-nums";
+    return;
+  }
+  const raw = document.getElementById("cashInput").value.trim();
+  if (!raw) {
+    el.textContent = "Rp0";
+    el.className = "font-bold text-slate-500 tabular-nums";
+    return;
+  }
+  const cash = parseRp(raw);
+  if (cash === null) {
+    el.textContent = "Input tidak valid";
+    el.className = "font-bold text-red-600";
+    return;
+  }
+  const diff = cash - total;
+  el.textContent = diff < 0 ? `Kurang ${fmtRp(Math.abs(diff))}` : fmtRp(diff);
+  el.className = `font-bold tabular-nums ${diff < 0 ? "text-red-600" : "text-emerald-600"}`;
+}
+
+const receiptDlg = document.getElementById("receiptDialog");
+
+async function finalizeCheckout(cash) {
+  const res = await fetch("{{ url_for('api_checkout') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      items: [...state.cart.values()].map(i => ({ product_id: i.id, quantity: i.qty })),
+      cash_received: cash,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Transaksi gagal.");
+
+  for (const p of PRODUCTS) {
+    if (data.stocks[p.id] !== undefined) p.stock = data.stocks[p.id];
+  }
+  state.cart.clear();
+  document.getElementById("cashInput").value = "";
+  renderCatalog();
+  renderOrderPanel();
+
+  document.getElementById("receiptSavedMsg").textContent = `Tersimpan: receipts/${data.pdf_name}`;
+  document.getElementById("receiptPreview").textContent = data.receipt_text;
+  document.getElementById("downloadPdf").href = data.pdf_url;
+  document.getElementById("downloadDocx").href = data.docx_url;
+  receiptDlg.showModal();
+}
+
+async function submitCheckout() {
+  showErr("");
+  if (!state.cart.size) return;
+  const { total } = cartTotals();
+  const btn = document.getElementById("confirmPayBtn");
+
+  if (state.payment === "Midtrans") {
+    btn.disabled = true;
+    try {
+      const res = await fetch("{{ url_for('api_midtrans_token') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: [...state.cart.values()].map(i => ({ product_id: i.id, quantity: i.qty })),
+          customer_name: document.getElementById("orderLabelDisplay").textContent,
+        }),
+      });
+      const snapData = await res.json();
+      if (!res.ok) return showErr(snapData.error || "Gagal membuat transaksi Midtrans.");
+
+      if (window.snap && typeof window.snap.pay === "function") {
+        window.snap.pay(snapData.token, {
+          onSuccess: async () => {
+            try { await finalizeCheckout(snapData.total); }
+            catch (err) { showErr(err.message); }
+          },
+          onPending: () => showErr("Pembayaran Midtrans menunggu penyelesaian."),
+          onError: () => showErr("Pembayaran Midtrans gagal."),
+          onClose: () => showErr("Popup Midtrans ditutup sebelum pembayaran selesai."),
+        });
+      } else if (snapData.redirect_url) {
+        window.open(snapData.redirect_url, "_blank");
+      } else {
+        showErr("Script Midtrans Snap belum termuat. Periksa koneksi internet & MIDTRANS_CLIENT_KEY.");
+      }
+    } catch (err) {
+      showErr("Gagal menghubungi server: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+
+  const cash = parseRp(document.getElementById("cashInput").value);
+  if (cash === null) return showErr("Masukkan nominal uang diterima yang valid.");
+  if (cash < total) return showErr(`Uang diterima kurang ${fmtRp(total - cash)}.`);
+
+  btn.disabled = true;
+  try {
+    await finalizeCheckout(cash);
+  } catch (err) {
+    showErr(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Pencarian & Kategori
+document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value; renderCatalog(); });
+document.querySelectorAll(".cat-btn").forEach(btn => btn.addEventListener("click", () => {
+  state.category = btn.dataset.cat;
+  document.querySelectorAll(".cat-btn").forEach(b => {
+    const active = b === btn;
+    b.className = active
+      ? "cat-btn rounded-full px-5 py-2 text-xs font-semibold border border-blue-500 bg-blue-50 text-blue-600 transition"
+      : "cat-btn rounded-full px-5 py-2 text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition";
+  });
+  renderCatalog();
+}));
+
+// Edit nama meja / pelanggan inline
+const labelDisplay = document.getElementById("orderLabelDisplay");
+const labelInput = document.getElementById("orderLabelInput");
+document.getElementById("editLabelBtn").addEventListener("click", () => {
+  labelDisplay.classList.add("hidden");
+  labelInput.classList.remove("hidden");
+  labelInput.focus();
+  labelInput.select();
+});
+const commitLabel = () => {
+  labelDisplay.textContent = labelInput.value.trim() || "Pesanan Baru";
+  labelInput.classList.add("hidden");
+  labelDisplay.classList.remove("hidden");
+};
+labelInput.addEventListener("blur", commitLabel);
+labelInput.addEventListener("keydown", e => { if (e.key === "Enter") commitLabel(); });
+
+// Tipe Pesanan
+document.querySelectorAll(".type-btn").forEach(btn => btn.addEventListener("click", () => {
+  state.orderType = btn.dataset.type;
+  document.querySelectorAll(".type-btn").forEach(b => {
+    b.className = b === btn
+      ? "type-btn rounded-lg py-2 bg-blue-50 text-blue-600 shadow-xs transition"
+      : "type-btn rounded-lg py-2 text-slate-600 hover:text-slate-900 transition";
+  });
+}));
+
+// Metode Pembayaran
+document.querySelectorAll(".pay-btn").forEach(btn => btn.addEventListener("click", () => {
+  state.payment = btn.dataset.pay;
+  const isCash = state.payment === "Tunai";
+  document.querySelectorAll(".pay-btn").forEach(b => {
+    b.className = b === btn
+      ? "pay-btn rounded-xl border border-blue-500 bg-blue-50 text-blue-600 py-2.5 flex flex-col items-center gap-1 transition"
+      : "pay-btn rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 py-2.5 flex flex-col items-center gap-1 transition";
+  });
+  document.getElementById("cashSection").classList.toggle("hidden", !isCash);
+  document.getElementById("midtransSection").classList.toggle("hidden", isCash);
+  document.getElementById("confirmPayBtn").textContent = isCash ? "Bayar & Cetak Struk" : "Bayar via Midtrans";
+  showErr("");
+  updateChange();
+}));
+
+// Keranjang & Pembayaran
+document.getElementById("clearCartBtn").addEventListener("click", () => {
+  state.cart.clear();
+  document.getElementById("cashInput").value = "";
+  showErr("");
+  renderCatalog();
+  renderOrderPanel();
+});
+document.getElementById("cashInput").addEventListener("input", updateChange);
+document.getElementById("cashInput").addEventListener("keydown", e => { if (e.key === "Enter") submitCheckout(); });
+document.querySelectorAll(".quick-btn").forEach(b => b.addEventListener("click", () => {
+  document.getElementById("cashInput").value = b.dataset.quick === "exact" ? cartTotals().total : b.dataset.quick;
+  updateChange();
+}));
+document.getElementById("confirmPayBtn").addEventListener("click", submitCheckout);
+document.getElementById("closeReceiptBtn").addEventListener("click", () => receiptDlg.close());
+document.getElementById("closeReceiptX").addEventListener("click", () => receiptDlg.close());
+receiptDlg.addEventListener("click", e => { if (e.target === receiptDlg) receiptDlg.close(); });
+
+renderCatalog();
+renderOrderPanel();
+</script>
+{% endblock %}

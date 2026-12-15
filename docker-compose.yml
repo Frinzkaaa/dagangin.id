@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dagangin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-dagangin}
+      POSTGRES_USER: ${DB_USER:-dagangin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dagangin_pass}
+      TZ: Asia/Jakarta
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - dagangin_pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-dagangin} -d ${DB_NAME:-dagangin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dagangin_pgdata:
