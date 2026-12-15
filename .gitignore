@@ -1,8 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
-.env
+ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Output aplikasi (struk & laporan)
 receipts/
 reports/
-.pytest_cache/
+
+# Tooling lokal & IDE
+.agents/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
