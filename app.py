@@ -11,8 +11,8 @@ import secrets
 from typing import Callable
 import uuid
 
+from flask import Flask
 from flask import (
-    Flask,
     flash,
     jsonify,
     redirect,
@@ -22,6 +22,9 @@ from flask import (
     session,
     url_for,
 )
+
+# Top-level Flask instance untuk deteksi otomatis Vercel
+app = Flask(__name__)
 
 from database import (
     ALL_PAYMENT_METHODS,
@@ -891,6 +894,4 @@ def create_app(db: Database | None = None) -> Flask:
     return _configure_app(Flask(__name__), db=db)
 
 
-# Top-level Flask instance untuk deteksi otomatis Vercel
-app = Flask(__name__)
 _configure_app(app)
